@@ -1,3 +1,12 @@
+## 2026-11-24 — [F] Desain Penpot: portofolio 75 layar Android FMCG selesai penuh (antigravity)
+
+- [F] Penpot File 2 (`Odooca · Screens B`, ID `cf924903-cff3-81f4-8008-fcd213f4442e`, Page `04 · Screens B`) telah diselesaikan secara komprehensif mencakup 42 artboard (Layar 34 s.d. 75).
+- [F] Rekomendasi 1 (Layar 34-45): Layar 35 (Order POS bersih tanpa error stok) dibuat mandiri; SegmentedTabs Layar 42 dibuat simetris 50%:50%; status pill Layar 42 & 45 diselaraskan.
+- [F] Rekomendasi 2 (Layar 46-62): 17 artboard dibangun 100% menggunakan instance master component library (Kelompok Lapangan & HR, Delivery & POD, Settlement & Utilities).
+- [F] Audit pixel-level: 11 defect diselesaikan (lebar PhotoSlot 358px, wrapping SummaryCard, batas vertikal tombol Layar 55).
+- [F] Ekspansi Arsitektur Odoo 19 (Layar 63-75): 13 artboard baru dibangun di Row 7, 8, dan 9 mencakup Strict Credit Block (Layar 63-65), Sub-ledger Aging & NOO Onboarding (Layar 66-70), serta Resolusi Konflik Offline, Kuitansi COD & Kriptografi SHA-256 (Layar 71-75).
+- [F] Total portofolio desain Penpot kini mencakup 75 layar (Layar 01-33 di File 1, Layar 34-75 di File 2), merefleksikan seluruh kontrak backend Odoo 19 dan PR #177.
+
 ## 2026-11-23 — [F] BE-20: keputusan pemilik D8 dan rancangan SJP (claude-design)
 
 - [F] Jawaban pemilik dicatat: SJP dibuat finance/AR admin dari AR terbuka (Generate SJP: tanggal jatuh tempo + salesman/rute); pelaksana salesman/delivery/supervisor/branch manager; hasil paid/partial/unpaid wajib diposting lalu divalidasi kasir dan accounting; setoran uang ke admin kasir, rekap SJP dan copy/asli faktur ke finance AR control.
