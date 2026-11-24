@@ -1,3 +1,10 @@
+## 2026-11-24 — [F] Desain Penpot: audit pixel & resolusi tuntas drift teks & whitespace (antigravity)
+
+- [F] Menjalankan audit menyeluruh terhadap 30 artboard (Layar 46 s.d. 75) di `04 · Screens B` Penpot.
+- [F] Menyelesaikan 26 isu horizontal text overflow dan 14 isu disproportionate font size (kalimat panjang dengan font 24px) pada `SummaryCard`, `ActionCard`, dan `ListItem`.
+- [F] Menyelesaikan distribusi whitespace: tombol aksi utama dipin ke $y = 768$ (batas $816\text{ px} \le 844\text{ px}$), melenyapkan void kosong $400\text{ px}+$ di 19 layar dan menyelesaikan overflow kanvas Layar 64 ($884\text{ px} \rightarrow 816\text{ px}$).
+- [F] Hasil verifikasi audit otomatis: 30 dari 30 layar lulus bersih dengan `flawedScreensCount: 0`. Portofolio 75 layar kini berada dalam standar visual produksi siap pakai.
+
 ## 2026-11-24 — [F] Desain Penpot: portofolio 75 layar Android FMCG selesai penuh (antigravity)
 
 - [F] Penpot File 2 (`Odooca · Screens B`, ID `cf924903-cff3-81f4-8008-fcd213f4442e`, Page `04 · Screens B`) telah diselesaikan secara komprehensif mencakup 42 artboard (Layar 34 s.d. 75).
