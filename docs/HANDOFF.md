@@ -1,3 +1,9 @@
+## 2026-11-24 — [F] Desain Penpot: sinkronisasi 2 file (Master Library & Screens B) (antigravity)
+
+- [F] File 1 (`Odooca-FMCG Field Apps`): Master component `ProductCard` pada halaman `02 · Components` diperbarui langsung pada akarnya; `StockQuantityBadge` kini terpasang inline di dalam `Title` setelah kode SKU (`MYR-RMA-01` / `MYR-BNG-02`). Layar `Screen / Order POS` dan `Screen / 22 Beranda Delivery` pada `04 · Screens` diselaraskan.
+- [F] File 2 (`Odooca · Screens B`): Seluruh badge melayang dibersihkan. Layar 34, 35, 36 menggunakan `StockQuantityBadge` inline proporsional ($124 \times 22\text{ px}$). Seluruh teks status dalam tanda kurung `( )` pada 9 layar telah digantikan oleh instance `StatusPill` semantik berwarna.
+- [F] Kedua file Penpot (total 75 layar portofolio) kini 100% konsisten dan bebas drift.
+
 ## 2026-11-24 — [F] Desain Penpot: StockQuantityBadge inline presisi & StatusPill semantik (antigravity)
 
 - [F] `StockQuantityBadge` kini ditempatkan 100% inline di sebelah kode SKU (`MYR-RMA-01`), menggantikan teks statis `"84 krt"`, diperkecil ke $124 \times 22\text{ px}$ dengan margin aman sebelum chevron di Layar 34, 35, dan 36. Seluruh badge melayang telah dibersihkan.

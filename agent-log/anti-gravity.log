@@ -2300,3 +2300,11 @@
 - Mengeliminasi teks status dalam tanda kurung pada SummaryCard dan komponen informasi, menggantikannya dengan instance StatusPill semantik (Hijau: Tepat Waktu, Cocok, Selesai 100%, Lunas, Valid; Merah: Overdue, Ditolak BM; Biru: 3 SKU; Kuning: Review, Menunggu).
 - Menyiapkan panduan pemeriksaan file master shared library Odooca-FMCG Field Apps (Layar 01-33).
 - Task managed by antigravity-agent at 2026-11-24T12:53:00+07:00
+
+[2026-11-24T13:03:15+07:00] [INFO] Sinkronisasi menyeluruh StockQuantityBadge inline dan StatusPill di kedua file Penpot
+- Beralih ke file shared library Odooca-FMCG Field Apps (42288968-6e5e-808d-8008-f9456c20a1f7) via Penpot MCP.
+- Memperbarui master component ProductCard pada halaman 02 · Components: menghapus string statis '84 krt' dari Meta dan mengintegrasikan StockQuantityBadge inline di dalam kontainer Title tepat setelah kode SKU dengan jarak aman sebelum tombol chevron.
+- Mengaplikasikan StockQuantityBadge pada halaman 04 · Screens (Screen / Order POS dan Screen / 22 Beranda Delivery).
+- Menuntaskan seluruh perbaikan di File 2 (Odooca · Screens B): membersihkan badge melayang, menata badge inline pada Layar 34, 35, 36, serta mengganti teks tanda kurung menjadi StatusPill semantik di Layar 47, 50, 58, 59, 64, 66, 68, 74, 75.
+- Memperbarui artefak design-context.md, agent-log/anti-gravity.log, dan docs/HANDOFF.md.
+- Task managed by antigravity-agent at 2026-11-24T13:03:15+07:00
