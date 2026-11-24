@@ -1,3 +1,9 @@
+## 2026-11-24 — [F] Desain Penpot: StockQuantityBadge inline presisi & StatusPill semantik (antigravity)
+
+- [F] `StockQuantityBadge` kini ditempatkan 100% inline di sebelah kode SKU (`MYR-RMA-01`), menggantikan teks statis `"84 krt"`, diperkecil ke $124 \times 22\text{ px}$ dengan margin aman sebelum chevron di Layar 34, 35, dan 36. Seluruh badge melayang telah dibersihkan.
+- [F] Teks status dalam tanda kurung `( )` pada seluruh layar (misal: `(Cocok)`, `(Tepat Waktu)`, `(Overdue)`, `(Ditolak)`) digantikan oleh instance resmi `StatusPill` semantik berwarna (Hijau, Merah, Biru, Kuning).
+- [F] Kanvas `Screens B` telah terverifikasi pixel-perfect. Untuk mengaplikasikan penataan serupa pada file shared library `Odooca-FMCG Field Apps` (Layar 01-33), tab browser Penpot siap dihubungkan.
+
 ## 2026-11-24 — [F] Desain Penpot: integrasi StockQuantityBadge (FE-1 Multi-UoM) (antigravity)
 
 - [F] Konteks `StockQuantityBadge` (FE-1 `UnitQty` & FE-2 `StockBadge` di `docs/ui/BACKLOG_FE_BE.md`): representasi kuantitas Multi-UoM 3 tingkat Karton (`box`), Pack (`tag`), Eceran (`@`) dengan format tabular-nums untuk mencegah salah pesan salesman.
