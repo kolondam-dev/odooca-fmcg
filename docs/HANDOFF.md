@@ -1,3 +1,10 @@
+## 2026-11-24 — [F] Desain Penpot: audit tuntas File 1 (35 artboard 0 defect) (antigravity)
+
+- [F] File 1 (`Odooca-FMCG Field Apps`, ID `42288968-6e5e-808d-8008-f9456c20a1f7`): 35 artboard pada halaman `04 · Screens` telah diaudit pixel-level.
+- [F] Memperbaiki satu-satunya overflow teks pada Layar 08 (`Screen / 08 Absen pulang`) dari $460\text{ px} \rightarrow 310\text{ px}$ `auto-height`.
+- [F] Memasang `StockQuantityBadge` inline pada `Screen / Beranda Canvasser` dan menyelaraskan `Screen / 22 Beranda Delivery`.
+- [F] Verifikasi audit otomatis: 35 dari 35 board berstatus `flawedBoardsCount: 0` dan `totalOverflows: 0`. Kedua file Penpot kini 100% tervalidasi bersih.
+
 ## 2026-11-24 — [F] Desain Penpot: resolusi tuntas review Claude agent (antigravity)
 
 - [F] Meluruskan miss-identifikasi agen Claude: Layar 46–75 dibangun oleh `antigravity`, bukan `codex`; portofolio tuntas pada 75 layar (tidak ada 200 layar ekstra).
