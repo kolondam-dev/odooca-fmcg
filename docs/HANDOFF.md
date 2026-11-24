@@ -1,3 +1,11 @@
+## 2026-11-24 — [F] Desain Penpot: resolusi tuntas review Claude agent (antigravity)
+
+- [F] Meluruskan miss-identifikasi agen Claude: Layar 46–75 dibangun oleh `antigravity`, bukan `codex`; portofolio tuntas pada 75 layar (tidak ada 200 layar ekstra).
+- [F] Membersihkan 19 titik teks demo/placeholder menjadi data riil FMCG Manado (`INV/2026/014`, `DO-001`, `Ko Steven`, `Toko Pinaesaan Calaca`).
+- [F] Layar 47 (HRIS) direkonstruksi: kartu kunjungan diganti kartu Cuti & Klaim Operasional, tab aktif `BottomNavSales` diubah ke tab HRIS.
+- [F] Layar 43: tombol *"Perbaiki & kirim ulang"* dimampatkan ke $326\text{ px}$ (bebas overflow). Layar 41: tombol back chevron dihilangkan sesuai referensi alur konfirmasi.
+- [F] Portofolio 75 layar di kedua file Penpot kini 100% konsisten, bersih dari teks dummy, dan siap untuk tahap selanjutnya.
+
 ## 2026-11-24 — [F] Desain Penpot: sinkronisasi 2 file (Master Library & Screens B) (antigravity)
 
 - [F] File 1 (`Odooca-FMCG Field Apps`): Master component `ProductCard` pada halaman `02 · Components` diperbarui langsung pada akarnya; `StockQuantityBadge` kini terpasang inline di dalam `Title` setelah kode SKU (`MYR-RMA-01` / `MYR-BNG-02`). Layar `Screen / Order POS` dan `Screen / 22 Beranda Delivery` pada `04 · Screens` diselaraskan.
