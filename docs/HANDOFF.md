@@ -1,3 +1,9 @@
+## 2026-11-24 — [F] Desain Penpot: integrasi StockQuantityBadge (FE-1 Multi-UoM) (antigravity)
+
+- [F] Konteks `StockQuantityBadge` (FE-1 `UnitQty` & FE-2 `StockBadge` di `docs/ui/BACKLOG_FE_BE.md`): representasi kuantitas Multi-UoM 3 tingkat Karton (`box`), Pack (`tag`), Eceran (`@`) dengan format tabular-nums untuk mencegah salah pesan salesman.
+- [F] Sebelum audit, komponen ini terdaftar di library `Odooca-FMCG Field Apps` namun belum terpasang di kanvas `Screens B` (`totalUsages: 0`).
+- [F] Telah diaplikasikan secara aktif pada Layar 34 (`Display & stok`), Layar 35 (`Order POS`), dan Layar 36 (`Order stok melebihi`) sebagai penanda ketersediaan stok riil gudang dan stok fisik rak toko.
+
 ## 2026-11-24 — [F] Desain Penpot: audit pixel & resolusi tuntas drift teks & whitespace (antigravity)
 
 - [F] Menjalankan audit menyeluruh terhadap 30 artboard (Layar 46 s.d. 75) di `04 · Screens B` Penpot.

@@ -2282,3 +2282,13 @@
 - Verifikasi akhir audit matematis: 30 dari 30 layar berstatus 0 defect (flawedScreensCount: 0).
 - Memperbarui artefak design-context.md.
 - Task managed by antigravity-agent at 2026-11-24T12:30:15+07:00
+
+[2026-11-24T12:40:00+07:00] [INFO] Penerapan StockQuantityBadge (FE-1 UnitQty) pada kanvas Penpot Screens B
+- Mengonfirmasi konteks bisnis FMCG untuk badge stok Multi-UoM 3 tingkat: Karton (box), Pack/Inner (tag), Eceran/Pcs (@) sesuai spesifikasi docs/ui/BACKLOG_FE_BE.md (FE-1 UnitQty & FE-2 StockBadge).
+- Menemukan bahwa StockQuantityBadge sebelumnya belum diaplikasikan di kanvas Screens B (totalUsages: 0).
+- Mengintegrasikan instance resmi StockQuantityBadge ke:
+  1. Layar 34 (Display & stok): kuantitas stok fisik riil hitungan rak toko (Roma Kelapa 10 krt, Beng-Beng 4 krt 2 pak).
+  2. Layar 35 (Order POS): stok fisik gudang tersedia (Roma Kelapa 84 | 0 | 0, Beng-Beng 15 | 4 | 12).
+  3. Layar 36 (Order stok melebihi): kuantitas batas kritis stok gudang (2 krt dan 1 krt) yang memicu banner error.
+- Memperbarui dokumentasi design-context.md, agent-log/anti-gravity.log, dan docs/HANDOFF.md.
+- Task managed by antigravity-agent at 2026-11-24T12:40:00+07:00
