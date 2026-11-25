@@ -1,3 +1,10 @@
+## 2026-11-25 — [F] Desain Penpot: Screens B tuntas (StockQuantityBadge 8px, color binding, 7 layar tipis diperkaya) (antigravity)
+
+- [F] `StockQuantityBadge` di `Odooca · Screens B`: menghapus 4 duplikasi di Layar 35 & 36, seluruh 14 instance kini berukuran **`96 × 18 px`**, `fontSize: 8`, rata tengah vertikal.
+- [F] Pengikatan color style library pada `Odooca · Screens B`: **1.211 board** (`0` unbound), **65 rectangle** (`0` unbound), dan **776/777 teks** kini terikat ke 28 `LibraryColor` styles.
+- [F] 7 layar tipis (`46, 49, 51, 52, 53, 56, 62`) diperkaya dengan `InfoCard`, `Button`, `ManifestRow`, `InvoiceAllocationRow`, `KeyValueRow`, dan `ActivityRow`.
+- [BU] Tersisa pada File 1 (`Odooca-FMCG Field Apps`): terapkan `fontSize: 8` & middle-align pada master `StockQuantityBadge` di `02 · Components` serta ikat sisa 147 direct fills ke color style library.
+
 ## 2026-11-25 — [F] Desain Penpot: verifikasi tuntas File 2 Screens B (767 teks Inter, 42 artboard bersih) (antigravity)
 
 - [F] Seluruh 767 node teks di `04 · Screens B` (`Odooca · Screens B`) terverifikasi 100% memakai font resmi `Inter` (`tightCount: 0`).

@@ -2348,3 +2348,9 @@
 - Kedua file Penpot (Odooca-FMCG Field Apps 1.918 teks & Odooca · Screens B 767 teks = 2.685 node teks) kini 100% seragam pada font resmi Inter tanpa sisa board uji atau board lepas.
 - Memperbarui agent-log/anti-gravity.log dan docs/HANDOFF.md.
 - Task managed by antigravity-agent at 2026-11-25T08:07:10+07:00
+
+[2026-11-25T09:04:00+07:00] [INFO] Penuntasan StockQuantityBadge, pengikatan direct fills, dan pengayaan 7 layar tipis di Odooca · Screens B
+- Menghapus 4 duplikasi StockQuantityBadge yang tersisa langsung di Screen / 35 dan Screen / 36 (mempertahankan badge bawaan ProductCard), serta menyesuaikan seluruh 14 instance menjadi 96x18 px (fontSize: 8, rata tengah vertikal).
+- Mengikat direct fills pada Odooca · Screens B ke 28 LibraryColor styles dari Odooca-FMCG Field Apps: 1.211 board (unboundBoardsFills: 0), 65 rectangle (unboundRects: 0), dan 776 dari 777 teks terikat penuh (remainingUnbound: 1).
+- Memperkaya 7 layar tipis (46, 49, 51, 52, 53, 56, 62) menggunakan komponen resmi InfoCard, Button, ManifestRow, InvoiceAllocationRow, KeyValueRow, dan ActivityRow.
+- Task managed by antigravity-agent at 2026-11-25T09:04:00+07:00
