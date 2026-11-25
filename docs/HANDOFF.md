@@ -1,3 +1,9 @@
+## 2026-11-25 — [F] Desain Penpot: verifikasi tuntas File 2 Screens B (767 teks Inter, 42 artboard bersih) (antigravity)
+
+- [F] Seluruh 767 node teks di `04 · Screens B` (`Odooca · Screens B`) terverifikasi 100% memakai font resmi `Inter` (`tightCount: 0`).
+- [F] Menghapus 1 board lepas non-layar `StockQuantityBadge` (`4fd56b55-5953-807c-8008-fe474af5098d`) sehingga root level halaman kini tepat **42 artboard** (`Screen / 34` s.d. `75`).
+- [F] Total lintas kedua file Penpot: **2.685 node teks** (1.918 di File 1 + 767 di File 2) serta **22 typography styles** kini 100% konsisten pada font **`Inter`**, bebas board lepas/uji, dan siap untuk tahap token binding / prototyping.
+
 ## 2026-11-25 — [F] Desain Penpot: verifikasi tuntas File 1 (1.918 teks Inter, 0 overflow, komponen bersih) (antigravity)
 
 - [F] Seluruh 1.918 node teks di 6 halaman `Odooca-FMCG Field Apps` dan 22 `LibraryTypography` styles kini 100% memakai font resmi `Inter` (`tightCount: 0`).
