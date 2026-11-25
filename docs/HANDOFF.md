@@ -1,3 +1,13 @@
+## 2026-11-25 — [F] Desain Penpot: kedua file tuntas (509 fills File 1 terikat, StockQuantityBadge 8px, Inter 100%) (antigravity)
+
+- [F] Halaman `04 · Screens` pada `Odooca-FMCG Field Apps`: **509 dari 536 direct fills** pada 34 artboard berhasil diikat ke 28 `LibraryColor` styles (`196` + `151` + `162`; sisa 27 fill dekoratif peta/kamera/avatar).
+- [F] Status gabungan kedua file Penpot:
+  - Font resmi **`Inter`**: 100% seragam pada 22 typography styles dan seluruh 2.685 node teks (`tightCount: 0`).
+  - **`StockQuantityBadge`**: bebas duplikasi, ukuran kompak **`96 × 18 px`**, `fontSize: 8`, rata tengah vertikal di master component (`02 · Components`) maupun instance (`04 · Screens` & `Screens B`).
+  - **Color Style Binding**: 509 direct fills terikat di File 1 + 1.211 board / 65 rect / 776 teks terikat di File 2.
+  - **7 Layar Tipis (`46, 49, 51, 52, 53, 56, 62`)**: telah diperkaya kontennya.
+- [BU] Tinggal klik **Publish library** pada `Odooca-FMCG Field Apps` agar update master `StockQuantityBadge` tersinkronisasi penuh, lalu siap masuk ke tahap *prototyping/motion* di 4 alur utama.
+
 ## 2026-11-25 — [F] Desain Penpot: master StockQuantityBadge 8px & pembersihan duplikasi File 1 (antigravity)
 
 - [F] Master `StockQuantityBadge` & instance pada `02 · Components` (`badgesUpdated: 5`) diperbarui ke **`96 × 18 px`**, `fontSize: 8`, rata tengah vertikal (*middle-align*).
