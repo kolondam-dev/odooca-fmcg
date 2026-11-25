@@ -2325,3 +2325,11 @@
 - Verifikasi akhir audit: total 35 dari 35 board berstatus zero defect (flawedBoardsCount: 0, totalOverflows: 0).
 - Memperbarui artefak design-context.md, agent-log/anti-gravity.log, dan docs/HANDOFF.md.
 - Task managed by antigravity-agent at 2026-11-24T13:34:40+07:00
+
+[2026-11-25T07:12:00+07:00] [INFO] Standardisasi 22 typography styles ke Inter & perbaikan regresi Beranda di Odooca-FMCG Field Apps
+- Memverifikasi font resmi di Android codebase (android/core/designsystem/Type.kt) adalah Inter, bukan Inter Tight.
+- Menyeragamkan seluruh 22 LibraryTypography styles di Odooca-FMCG Field Apps dari gfont-inter-tight ke gfont-inter (Inter), remainingTightTypos: 0.
+- Menghapus board lepas 'icon-map-pin' di halaman 04 · Screens (pinRemoved: true).
+- Memperbaiki regresi ActionCard di Screen / Beranda Canvasser dan Screen / 22 Beranda Delivery dengan membersihkan StockQuantityBadge yang menimpa teks serta memulihkan format teks bersih (canvFixed: true, delivFixed: true).
+- Pekerjaan tersisa: penghapusan 'Test / Button' dan rename layer qty_eaches di 02 · Components, serta batch konversi sisa teks Inter Tight ke Inter per 8 board.
+- Task managed by antigravity-agent at 2026-11-25T07:12:00+07:00

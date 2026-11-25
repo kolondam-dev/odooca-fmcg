@@ -1,3 +1,10 @@
+## 2026-11-25 — [F] Desain Penpot: standardisasi 22 typography styles ke Inter & perbaikan regresi Beranda (antigravity)
+
+- [F] Menyeragamkan seluruh 22 `LibraryTypography` styles di `Odooca-FMCG Field Apps` dari `Inter Tight` (`gfont-inter-tight`) ke `Inter` (`gfont-inter`), selaras dengan `android/core/designsystem/Type.kt` (`remainingTightTypos: 0`).
+- [F] Menghapus board lepas `icon-map-pin` di `04 · Screens` (`pinRemoved: true`).
+- [F] Memperbaiki regresi `Beranda Canvasser` & `Beranda Delivery` dengan menghapus `StockQuantityBadge` yang menimpa teks dan memulihkan teks ringkasan (`canvFixed: true, delivFixed: true`).
+- [BU] Tersisa: hapus `Test / Button` & bersihkan label `qty_eaches` di `02 · Components`, serta konversi bertahap (batch kecil) sisa teks `Inter Tight` $\rightarrow$ `Inter` pada `04 · Screens` dan `Screens B`.
+
 ## 2026-11-24 — [F] Desain Penpot: audit tuntas File 1 (35 artboard 0 defect) (antigravity)
 
 - [F] File 1 (`Odooca-FMCG Field Apps`, ID `42288968-6e5e-808d-8008-f9456c20a1f7`): 35 artboard pada halaman `04 · Screens` telah diaudit pixel-level.
