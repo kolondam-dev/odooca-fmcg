@@ -1,3 +1,9 @@
+## 2026-11-25 — [F] Desain Penpot: master StockQuantityBadge 8px & pembersihan duplikasi File 1 (antigravity)
+
+- [F] Master `StockQuantityBadge` & instance pada `02 · Components` (`badgesUpdated: 5`) diperbarui ke **`96 × 18 px`**, `fontSize: 8`, rata tengah vertikal (*middle-align*).
+- [F] Halaman `04 · Screens`: menghapus **2 duplikasi** `StockQuantityBadge` di `Screen / Order POS`, menyisakan **2 instance** presisi (`96 × 18 px`, `fontSize: 8`).
+- [BU] Pengikatan *direct fills* pada teks `04 · Screens` sempat menyentuh timeout 30s; tinggal verifikasi count akhir & klik **Publish library** pada `Odooca-FMCG Field Apps` untuk sinkronisasi ke `Odooca · Screens B`.
+
 ## 2026-11-25 — [F] Desain Penpot: Screens B tuntas (StockQuantityBadge 8px, color binding, 7 layar tipis diperkaya) (antigravity)
 
 - [F] `StockQuantityBadge` di `Odooca · Screens B`: menghapus 4 duplikasi di Layar 35 & 36, seluruh 14 instance kini berukuran **`96 × 18 px`**, `fontSize: 8`, rata tengah vertikal.

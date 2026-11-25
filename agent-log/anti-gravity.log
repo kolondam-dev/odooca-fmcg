@@ -2354,3 +2354,9 @@
 - Mengikat direct fills pada Odooca · Screens B ke 28 LibraryColor styles dari Odooca-FMCG Field Apps: 1.211 board (unboundBoardsFills: 0), 65 rectangle (unboundRects: 0), dan 776 dari 777 teks terikat penuh (remainingUnbound: 1).
 - Memperkaya 7 layar tipis (46, 49, 51, 52, 53, 56, 62) menggunakan komponen resmi InfoCard, Button, ManifestRow, InvoiceAllocationRow, KeyValueRow, dan ActivityRow.
 - Task managed by antigravity-agent at 2026-11-25T09:04:00+07:00
+
+[2026-11-25T10:07:00+07:00] [INFO] Pembaruan master StockQuantityBadge (fontSize 8, middle-align) dan pembersihan duplikasi di File 1 (Odooca-FMCG Field Apps)
+- Memperbarui master component StockQuantityBadge dan instance di ProductCard pada halaman 02 · Components (badgesUpdated: 5) menjadi 96x18 px, fontSize: 8, serta perataan vertikal rata tengah (middle-align) antara ikon dan angka.
+- Membersihkan 2 duplikasi StockQuantityBadge di halaman 04 · Screens (Screen / Order POS) dan menyesuaikan 2 instance tersisa ke 96x18 px (removedDuplicates: 2, resized: 2, remainingBadges: 2).
+- Menjalankan pengikatan direct fills pada teks 04 · Screens ke 28 LibraryColor styles (terhenti di batas gateway timeout 30s; butuh verifikasi count akhir bila tab aktif kembali, lalu Publish library).
+- Task managed by antigravity-agent at 2026-11-25T10:07:00+07:00
