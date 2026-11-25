@@ -1,3 +1,10 @@
+## 2026-11-25 — [F] Desain Penpot: verifikasi tuntas File 1 (1.918 teks Inter, 0 overflow, komponen bersih) (antigravity)
+
+- [F] Seluruh 1.918 node teks di 6 halaman `Odooca-FMCG Field Apps` dan 22 `LibraryTypography` styles kini 100% memakai font resmi `Inter` (`tightCount: 0`).
+- [F] `Test / Button` (`02 · Components`) dan `icon-map-pin` (`04 · Screens`) terhapus (`hasTestButton: false`, `hasIconMapPin: false`).
+- [F] Nama field backend (`qty_in_crt`, `qty_inner`, `qty_eaches`) di `StockQuantityBadge` dibersihkan (`qtyBackendLeft: 0`), dan audit `04 · Screens` menunjukkan `screenOverflows: 0`.
+- [BU] Langkah lanjutan tersedia saat tab berpindah ke File 2 (`Odooca · Screens B`): seragamkan sisa teks `Inter Tight` $\rightarrow$ `Inter` dan ikat direct fills ke token/color style.
+
 ## 2026-11-25 — [F] Desain Penpot: standardisasi 22 typography styles ke Inter & perbaikan regresi Beranda (antigravity)
 
 - [F] Menyeragamkan seluruh 22 `LibraryTypography` styles di `Odooca-FMCG Field Apps` dari `Inter Tight` (`gfont-inter-tight`) ke `Inter` (`gfont-inter`), selaras dengan `android/core/designsystem/Type.kt` (`remainingTightTypos: 0`).

@@ -2333,3 +2333,11 @@
 - Memperbaiki regresi ActionCard di Screen / Beranda Canvasser dan Screen / 22 Beranda Delivery dengan membersihkan StockQuantityBadge yang menimpa teks serta memulihkan format teks bersih (canvFixed: true, delivFixed: true).
 - Pekerjaan tersisa: penghapusan 'Test / Button' dan rename layer qty_eaches di 02 · Components, serta batch konversi sisa teks Inter Tight ke Inter per 8 board.
 - Task managed by antigravity-agent at 2026-11-25T07:12:00+07:00
+
+[2026-11-25T07:30:00+07:00] [INFO] Verifikasi final & penyelesaian penuh standardisasi font Inter serta perapian komponen di Odooca-FMCG Field Apps
+- Mengonfirmasi seluruh 1.918 node teks pada seluruh 6 halaman (00 Cover, 01 Foundations, 02 Components, 03 Patterns, 04 Screens, 05 Motion & Haptics) dan 22 LibraryTypography styles telah 100% memakai font resmi Inter (tightCount: 0).
+- Memverifikasi penghapusan board uji 'Test / Button' di 02 · Components (hasTestButton: false) dan board lepas 'icon-map-pin' di 04 · Screens (hasIconMapPin: false).
+- Memverifikasi pembersihan nama layer backend (qty_in_crt, qty_inner, qty_eaches -> Karton, Pack, Eceran) pada StockQuantityBadge (qtyBackendLeft: 0).
+- Memverifikasi 0 horizontal overflow di seluruh artboard 04 · Screens (screenOverflows: 0).
+- Catatan untuk langkah lanjutan: konversi teks Inter Tight ke Inter di File 2 (Odooca · Screens B) bila tab dipindahkan ke Screens B, serta QA konten layar tipis & pengikatan direct fills ke token.
+- Task managed by antigravity-agent at 2026-11-25T07:30:00+07:00
