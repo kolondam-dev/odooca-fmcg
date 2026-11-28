@@ -1,3 +1,9 @@
+## 2026-11-28 — [F] Desain Penpot: audit menyeluruh 5 batch (42 artboard) di Screens B (antigravity)
+
+- [F] Scan penuh 42 layar (`04 · Screens B`) dalam 5 batch kecil: **0 teks demo/placeholder** tersisa (`demoTextsCount: 0`); **39 dari 42 layar** berstatus **0 overflow** (`> 1,5 px`, mengabaikan badge `Eceran`).
+- [F] Hanya ditemukan **3 anomali overflow minor**: Layar 38 (`Pengajuan`, `+6 px`), Layar 39 (`Pengajuan`, `+13 px`), dan Layar 51 (`Time 09.15` pada `ActionCard`, `+17 px`).
+- [BU] Perbaikan 3 overflow tersebut + cek alpha `Scrim` (`0.52`) pada Layar `37–40` sempat menyentuh timeout 30s (tab ter-*suspend*); tinggal 1 verifikasi singkat saat tab aktif, lalu lanjut ke **`Odooca-FMCG Field Apps`** (`A7`, `A5 01 Login`, dan **Tugas B**).
+
 ## 2026-11-28 — [F] Desain Penpot: perbaikan A1–A6 (Layar 47, 60, 74, 75, 52, 45, 57, 69) di Screens B (antigravity)
 
 - [F] **A1 (Layar 47 HRIS)**: Pill `Tepat Waktu` dipindah ke kanan (`w: 90`), ikon diganti `calendar` & `wallet`, teks `Type` diringkas, dan indikator aktif `BottomNavSales` dipindah ke tab `HRIS`.
