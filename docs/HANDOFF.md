@@ -1,3 +1,11 @@
+## 2026-11-28 — [F] Desain Penpot: perbaikan A1–A6 (Layar 47, 60, 74, 75, 52, 45, 57, 69) di Screens B (antigravity)
+
+- [F] **A1 (Layar 47 HRIS)**: Pill `Tepat Waktu` dipindah ke kanan (`w: 90`), ikon diganti `calendar` & `wallet`, teks `Type` diringkas, dan indikator aktif `BottomNavSales` dipindah ke tab `HRIS`.
+- [F] **A2 (Layar 60 Lainnya)**: Header disetel `"Lainnya"`, 6 baris menu memakai `IconTile` unik (`refresh`, `clock`, `file-text`, `wallet`, `user-circle`, `info`), `"Keluar akun"` bergaya merah tersier, dan tab `Lainnya` aktif.
+- [F] **A3 (Layar 74, 75, 52)**: Pill `Cocok` (74) & `Valid` (75) bebas overlap; 3 subtitle `ChecklistStep` Layar 75 unik; invoice ke-2 Layar 52 dirapatkan (`y: 308, h: 108`).
+- [F] **A5 & A6**: `"DO-DEMO-01"` (49) & 4 `"Placeholder"` (57, 69) dibersihkan; tombol `"Ajukan"` Layar 45 (`120px`), pill Layar 59/66, dan tombol Layar 69 (`358px`) dirapikan.
+- [BU] Pending: scan final overflow/scrim alpha & `export_shape` Layar 47/60/74/75 di `Screens B`; serta **A5 (`01 Login`), A7, A8** di `Odooca-FMCG Field Apps` dan **Tugas B (Prototype & Handoff)**.
+
 ## 2026-11-25 — [F] Desain Penpot: kedua file tuntas (509 fills File 1 terikat, StockQuantityBadge 8px, Inter 100%) (antigravity)
 
 - [F] Halaman `04 · Screens` pada `Odooca-FMCG Field Apps`: **509 dari 536 direct fills** pada 34 artboard berhasil diikat ke 28 `LibraryColor` styles (`196` + `151` + `162`; sisa 27 fill dekoratif peta/kamera/avatar).

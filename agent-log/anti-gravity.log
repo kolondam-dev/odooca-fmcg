@@ -2366,3 +2366,12 @@
 - Kedua file Penpot (Odooca-FMCG Field Apps & Odooca · Screens B) kini terikat ke color style library, seragam pada font resmi Inter (2.685 teks & 22 typography styles), menggunakan StockQuantityBadge 96x18 px (fontSize 8, middle-align) tanpa duplikasi, serta 7 layar tipis telah diperkaya.
 - Siap klik Publish library di Odooca-FMCG Field Apps dan lanjut ke prototyping/motion bila diperlukan.
 - Task managed by antigravity-agent at 2026-11-25T10:15:00+07:00
+
+[2026-11-28T19:19:00+07:00] [INFO] Eksekusi perbaikan A1-A6 (handoff claude-design) pada Odooca · Screens B
+- A1 (Layar 47 HRIS): memindahkan StatusPill 'Tepat Waktu' ke kanan (x: 268, y: 84, w: 90), mengganti ikon toko pada ActionCard menjadi calendar & wallet, meringkas Type menjadi 'Cuti Tahunan' & 'Uang Lapangan & HR', serta memindahkan indikator aktif BottomNavSales ke tab HRIS (bg putih, teks/ikon #001A57, tab lain #DCE6F5).
+- A2 (Layar 60 Lainnya): menyetel header 'Lainnya' (menyembunyikan Avatar/Sync), menyusun 6 baris menu dengan IconTile unik (refresh, clock, file-text, wallet, user-circle, info), mengubah tombol 'Keluar akun' ke gaya merah tersier (#FDE8E6 / #B42318), dan mengaktifkan tab Lainnya di BottomNavSales.
+- A3 (Layar 74, 75, 52): memindahkan StatusPill 'Cocok' (74) dan 'Valid' (75) ke kanan tanpa menimpa teks; memperbarui 3 subtitle ChecklistStep Layar 75 agar unik; merapatkan InvoiceAllocationRow ke-2 Layar 52 (y: 308, h: 108).
+- A5 & A6: membersihkan 'DO-DEMO-01' (49) dan 4 'Placeholder' (57, 69); melebarkan tombol 'Ajukan' Layar 45 ke 120px, StatusPill Layar 59/66, dan tombol Layar 69 ke 358px.
+- Export PNG Layar 47 (media_0.png) dilakukan sebelum perbaikan final Type & BottomNavSales.
+- Pending: verifikasi scan overflow/scrim alpha Screens B, serta tugas A5 (01 Login), A7, A8 di File Library dan Tugas B (Prototype & Handoff).
+- Task managed by antigravity-agent at 2026-11-28T19:19:00+07:00
