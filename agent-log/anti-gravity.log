@@ -2417,3 +2417,8 @@
 - Menyusun dokumen Developer Handoff lengkap di docs/ui/ANDROID_DESIGN_HANDOFF.md (B3 & B4): pemetaan token Penpot -> Tokens.kt & Type.kt (OdoocaColors, OdoocaSpacing, OdoocaRadius, OdoocaSize, InterFamily), aturan layout/safe-area 44/34/16dp, spesifikasi Motion & Haptics (slide 320 ms, dissolve 200 ms, sheet 360 ms, plus spec native haptic/scale/counter), daftar komponen/varian, dan daftar 75 layar.
 - Menjawab pertanyaan user terkait A9 (2.1 BottomNav vs BottomNavSales/Delivery, 2.2 TopBar, 2.3 CheckInEvidence/CameraEvidence/PhotoSlot, 2.4 duplikat Order POS) tanpa menghapus apa pun.
 - Task managed by antigravity-agent at 2026-11-28T20:01:00+07:00
+
+[2026-11-28T20:09:40+07:00] [INFO] Pemulihan transparansi Scrim (opacity: 0.52) pada Layar 37–40 di Odooca · Screens B
+- Menemukan penyebab Scrim Layar 37–40 kembali solid: binding fillColorRefId pada Penpot me-reset fillOpacity ke 1 dan mengikat warna ke Ink (#0B1F4D).
+- Memperbaiki keempat rectangle Scrim pada Screen / 37, 38, 39, dan 40 dengan warna resmi Scrim (#070B1A, id: d1ec018c-c393-80c4-8008-f94a959c3ffd) serta mengunci shape.opacity = 0.52 agar transparansi tidak tertimpa ulang oleh sinkronisasi library.
+- Task managed by antigravity-agent at 2026-11-28T20:09:40+07:00
