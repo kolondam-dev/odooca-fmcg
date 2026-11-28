@@ -29,6 +29,9 @@
 **Basis [F]:** PR #110 sudah MERGED; branch `agen/pr110-ar-f4-followup` dibuat dari `origin/main` `6de45c50`. Tiga file target identik byte dengan basis patch v2; patch diterapkan tanpa membawa snapshot branch lama. [Matriks bukti dan hash](reviews/PR110_AR_F4_FOLLOWUP.md) merangkum dry-run/probe rollback-only, diff tiga file, dan batas klaim. ZIP log runtime privat tidak dimasukkan git.
 **Verifikasi [F]:** Tes loader 90 passed, 9 subtests, ruff/manifests/diff check PASS; planner memilih full 11-suite, dampak test **TAMBAH** karena counterexample termin lunas sebagian, refund, kas belum dialokasi, cutoff, dan selisih lintas akun.
 **Menunggu [BU]:** CI penuh dan F4 penuh pada SHA kandidat di DB CI disposable; review sumber independen dan keputusan merge/deploy terpisah. Apply ulang clone dan demo asli HOLD; invoice Juli freeze.
+## 2026-11-28 — [BU] BE-20e 2/n PR #214: sinkron main 5b216da (claude-dev)
+
+- [F] Rebase di atas main `5b216da` (konflik nol; planner `unknown` kosong). CI wajib diulang pada HEAD baru. Konkurensi dan rollback sudah ditutup di `a899e25`; yang tersisa: konfirmasi Finance atas aturan tanggal posting kas custody terlambat [BU] (hari terima WITA, periode terkunci ditolak). `collection_v2` tetap OFF.
 
 ## 2026-11-28 — PR #212: paginasi antrean koreksi absensi (ChatGPT-ABSENSI)
 
