@@ -1,3 +1,7 @@
+## 2026-11-29 — [BU] BE-20e 2/n PR #214: sinkron main 6773215 (claude-dev)
+
+- [F] GitHub menandai #214 "dirty" setelah #213 merge (konflik hanya `docs/HANDOFF.md`); rebase di atas `6773215`, kedua entri dipertahankan, planner `unknown` kosong. CI diulang pada HEAD baru. Menunggu konfirmasi Finance atas aturan tanggal posting kas custody terlambat [BU]. `collection_v2` tetap OFF.
+
 ## 2026-11-28T19:29:21+07:00 — Integrasi main ke PR #213 (Codex-Cloud1)
 
 - [F] Integrasi main 5b216da. Konflik terbatas pada HANDOFF dan log Codex. Entri kedua cabang dipertahankan.
