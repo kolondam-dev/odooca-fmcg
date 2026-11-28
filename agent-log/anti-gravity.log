@@ -2393,3 +2393,10 @@
 - Seluruh 42 artboard (Layar 34–75) di Odooca · Screens B kini berstatus 0 teks demo, 0 overflow (di luar badge Eceran), 100% font Inter, dan A1–A6 selesai.
 - Langkah berikutnya: pindah ke file library Odooca-FMCG Field Apps untuk menyelesaikan A5 (01 Login, Scrim/MapPreview alpha) dan A7 (celah komponen library), lalu Tugas B (Prototype Flows & Developer Handoff).
 - Task managed by antigravity-agent at 2026-11-28T19:34:15+07:00
+
+[2026-11-28T19:41:10+07:00] [INFO] Penyelesaian A5 & audit alpha Scrim/MapPreview pada 04 · Screens (Odooca-FMCG Field Apps)
+- Memperbaiki teks tombol pada Screen / 01 Login dari 'Label' menjadi 'Masuk' (b01Fixed: true).
+- Memverifikasi fillOpacity Scrim = 0.52 pada seluruh layar sheet (07, 13, 14, 16, 32, 33) -> scrimIssues: [].
+- Memverifikasi alpha MapPreview (geofence 0.14, area 0.9) pada 04 · Screens -> mapIssuesFixed: 0 (seluruhnya sesuai).
+- Langkah berikutnya: memeriksa dan melengkapi A7 (celah varian komponen di 02 · Components) serta menyusun daftar A9 dan Tugas B.
+- Task managed by antigravity-agent at 2026-11-28T19:41:10+07:00

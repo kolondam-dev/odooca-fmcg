@@ -1,3 +1,9 @@
+## 2026-11-28 — [F] Desain Penpot: A5 tuntas di File 1 (01 Login 'Masuk', Scrim 0.52, MapPreview alpha OK) (antigravity)
+
+- [F] **`Screen / 01 Login`**: Teks tombol `"Label"` diperbaiki menjadi `"Masuk"` (`b01Fixed: true`).
+- [F] **Alpha Terverifikasi di `04 · Screens`**: Seluruh layar sheet (`07, 13, 14, 16, 32, 33`) berstatus `Scrim 0.52` (`scrimIssues: []`), dan seluruh `MapPreview` sesuai (`0.14` / `0.9`).
+- [BU] Langkah selanjutnya: buka `02 · Components` di `Odooca-FMCG Field Apps` untuk audit & penuntasan **A7** (varian komponen), **A8**, dan **A9**, lalu **Tugas B**.
+
 ## 2026-11-28 — [F] Desain Penpot: Screens B 100% bersih (42 artboard 0 overflow, 0 demo, Scrim 0.52) (antigravity)
 
 - [F] **3 sisa overflow tuntas**: Layar 38 (`Pengajuan`), Layar 39 (`Tactical Discount`), dan Layar 51 (`Time` pada `ActionCard`) kini **0 overflow**.
