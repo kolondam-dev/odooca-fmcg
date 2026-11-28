@@ -1,3 +1,9 @@
+## 2026-11-28 — [F] Desain Penpot: 12 Prototype Flows & Overlays File 1 tuntas (01–33) (antigravity)
+
+- [F] **`Odooca-FMCG Field Apps` (`04 · Screens`)**: Kini memiliki **12 Prototype Flows** berbahasa Indonesia yang menghubungkan seluruh user journey (`01–33`), termasuk `Autentikasi & Sync`, `Login Gagal`, `Sync Wajib`, `Absen Luar Area`, `Delivery Beranda`, dan `Penagihan`.
+- [F] **Bottom Sheet Overlays (`07, 13, 14, 16, 32, 33`)**: Terhubung via `open-overlay` (`360 ms` slide up, `addBackgroundOverlay: true`, `closeWhenClickOutside: true`).
+- [BU] Langkah selanjutnya: buka **`Odooca · Screens B`** (`aktif`) untuk verifikasi & perluasan flow end-to-end hingga mencakup seluruh **Layar 34–75** (termasuk `63–75`).
+
 ## 2026-11-28 — [F] Desain Penpot: StockQuantityBadge 2-Tier (68×18) vs 3-Tier (96×18) & sinkronisasi ProductCard (antigravity)
 
 - [F] Mengonfirmasi `BottomSheet` & `RecoverySheet` di `02 · Components` tidak berisi `Scrim` (`bsScrims: []`, `rsScrims: []`); `Scrim` `opacity: 0.52` pada Layar `37–40` sudah tepat di level screen.
