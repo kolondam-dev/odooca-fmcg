@@ -4,6 +4,11 @@
 - [F] **Bottom Sheet Overlays (`07, 13, 14, 16, 32, 33`)**: Terhubung via `open-overlay` (`360 ms` slide up, `addBackgroundOverlay: true`, `closeWhenClickOutside: true`).
 - [BU] Langkah selanjutnya: buka **`Odooca · Screens B`** (`aktif`) untuk verifikasi & perluasan flow end-to-end hingga mencakup seluruh **Layar 34–75** (termasuk `63–75`).
 
+## 2026-11-28 — [F] Desain Penpot: 24 Prototype Flows End-to-End tuntas lintas 2 file (75 layar) (antigravity)
+
+- [F] **`Odooca · Screens B` (`04 · Screens B`)**: Selesai dirangkai menjadi **12 Prototype Flows** berbahasa Indonesia mencakup seluruh **Layar 34–75** (`Display & Stok`, `Order POS + Overlays`, `Pengajuan`, `HRIS & Utilities`, `Serah Terima & Cabang POD`, `Penagihan`, `Credit Block & Approval 63–68`, `NOO 69–70`, `Resolusi Offline 71–72`, `Kuitansi & Audit Kriptografi 73–75`).
+- [F] Digabung dengan **12 Prototype Flows** di `Odooca-FMCG Field Apps` (`01–33`), seluruh **75 layar** kini memiliki alur prototype interaktif lengkap sesuai user journey PWA + dokumen [ANDROID_DESIGN_HANDOFF.md](docs/ui/ANDROID_DESIGN_HANDOFF.md).
+
 ## 2026-11-28 — [F] Desain Penpot: StockQuantityBadge 2-Tier (68×18) vs 3-Tier (96×18) & sinkronisasi ProductCard (antigravity)
 
 - [F] Mengonfirmasi `BottomSheet` & `RecoverySheet` di `02 · Components` tidak berisi `Scrim` (`bsScrims: []`, `rsScrims: []`); `Scrim` `opacity: 0.52` pada Layar `37–40` sudah tepat di level screen.
