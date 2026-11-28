@@ -2422,3 +2422,10 @@
 - Menemukan penyebab Scrim Layar 37–40 kembali solid: binding fillColorRefId pada Penpot me-reset fillOpacity ke 1 dan mengikat warna ke Ink (#0B1F4D).
 - Memperbaiki keempat rectangle Scrim pada Screen / 37, 38, 39, dan 40 dengan warna resmi Scrim (#070B1A, id: d1ec018c-c393-80c4-8008-f94a959c3ffd) serta mengunci shape.opacity = 0.52 agar transparansi tidak tertimpa ulang oleh sinkronisasi library.
 - Task managed by antigravity-agent at 2026-11-28T20:09:40+07:00
+
+[2026-11-28T20:16:00+07:00] [INFO] Pembaruan StockQuantityBadge 2-Tier vs 3-Tier & verifikasi Scrim komponen di 02 · Components
+- Mengonfirmasi BottomSheet dan RecoverySheet di 02 · Components tidak memuat layer Scrim (bsScrims: [], rsScrims: []); layer Scrim memang hanya berada di level screen (37–40).
+- Memperbaiki ukuran StockQuantityBadge VariantContainer (156x84 px) dan kedua variannya: varian 2-Tier ('Karton | Eceran') menjadi 68x18 px, dan varian 3-Tier ('Karton | Pack | Eceran') 96x18 px, keduanya fontSize 8 & rata tengah vertikal.
+- Menukar instance StockQuantityBadge di dalam ProductCard varian 2-tier (uomRows: 2) ke varian 2-Tier (swappedPc2: true), sehingga SKU 2-satuan (mis. Roma Kelapa) tidak lagi menampilkan 3 segmen.
+- Siap Publish library di Odooca-FMCG Field Apps & Update library di Odooca · Screens B.
+- Task managed by antigravity-agent at 2026-11-28T20:16:00+07:00

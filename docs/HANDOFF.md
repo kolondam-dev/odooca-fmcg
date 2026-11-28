@@ -1,3 +1,10 @@
+## 2026-11-28 — [F] Desain Penpot: StockQuantityBadge 2-Tier (68×18) vs 3-Tier (96×18) & sinkronisasi ProductCard (antigravity)
+
+- [F] Mengonfirmasi `BottomSheet` & `RecoverySheet` di `02 · Components` tidak berisi `Scrim` (`bsScrims: []`, `rsScrims: []`); `Scrim` `opacity: 0.52` pada Layar `37–40` sudah tepat di level screen.
+- [F] **`StockQuantityBadge` (`02 · Components`)**: `VariantContainer` diperlebar (`156 × 84 px`), varian **2-Tier** (`Karton | Eceran`) diatur **`68 × 18 px`**, varian **3-Tier** (`Karton | Pack | Eceran`) **`96 × 18 px`**, keduanya `fontSize: 8` & rata tengah vertikal.
+- [F] **`ProductCard` 2-Tier**: Instance `StockQuantityBadge` di dalamnya ditukar ke varian **2-Tier** (`swappedPc2: true`), sehingga SKU 2-satuan tidak dipukul rata memakai 3 segmen.
+- [BU] Tinggal klik **Publish library** pada `Odooca-FMCG Field Apps` & **Update library** pada `Odooca · Screens B`.
+
 ## 2026-11-28 — [F] Desain Penpot: Tugas B (Prototype Flows & Developer Handoff Android Compose) (antigravity)
 
 - [F] **Developer Handoff (`B3` & `B4`)**: Dokumen `docs/ui/ANDROID_DESIGN_HANDOFF.md` dibuat lengkap memetakan token Penpot $\rightarrow$ `Tokens.kt` & `Type.kt` (`OdoocaColors`, `OdoocaSpacing`, `OdoocaRadius`, `OdoocaSize`, `InterFamily`), aturan safe-area (`44/34/16 dp`), spesifikasi Motion & Haptics, daftar komponen/varian, dan 75 layar.
