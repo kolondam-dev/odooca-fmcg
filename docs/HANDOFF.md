@@ -1,3 +1,13 @@
+## 2026-11-28 — [F] Desain Penpot: A7 tuntas di 02 · Components (AppHeader, ListItem, ChecklistStep, SegmentedTabs, MapPreview, StatCard) (antigravity)
+
+- [F] **`AppHeader`**: Varian ke-7 *Title-only* (`["Title", "Spacer"]`).
+- [F] **`ListItem`**: Varian ke-4 trailing `Pill` tanpa chevron (`["IconTile", "Text", "Pill"]`).
+- [F] **`ChecklistStep`**: Varian ke-4 `Failed` (`#FDE8E6` + ikon `x` merah `#B42318`).
+- [F] **`SegmentedTabs`**: Varian ke-4 `2-Tab` simetris (`172 px + 172 px`).
+- [F] **`MapPreview`**: Varian ke-3 `Tall` (`358 × 300 px`).
+- [F] **`StatCard`**: Komponen baru (`358 × 108 px`) untuk metrik angka + label, melengkapi `InfoCard`.
+- [BU] Menunggu user **Publish library** (`Odooca-FMCG Field Apps`) & **Update library** (`Odooca · Screens B`), persetujuan usulan bersih-bersih **A9**, lalu lanjut ke **Tugas B (Prototype Flows & Developer Handoff)**.
+
 ## 2026-11-28 — [F] Desain Penpot: A5 tuntas di File 1 (01 Login 'Masuk', Scrim 0.52, MapPreview alpha OK) (antigravity)
 
 - [F] **`Screen / 01 Login`**: Teks tombol `"Label"` diperbaiki menjadi `"Masuk"` (`b01Fixed: true`).
