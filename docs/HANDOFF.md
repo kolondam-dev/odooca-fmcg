@@ -1,3 +1,10 @@
+## 2026-11-28 — [F] Desain Penpot: Screens B 100% bersih (42 artboard 0 overflow, 0 demo, Scrim 0.52) (antigravity)
+
+- [F] **3 sisa overflow tuntas**: Layar 38 (`Pengajuan`), Layar 39 (`Tactical Discount`), dan Layar 51 (`Time` pada `ActionCard`) kini **0 overflow**.
+- [F] **Scrim Alpha Terverifikasi**: Layar sheet **37, 38, 39, 40** seluruhnya terkonfirmasi `fillOpacity: 0.52`.
+- [F] Seluruh **42 artboard** (`Screen / 34` s.d. `75`) di `Odooca · Screens B` kini berstatus **0 teks demo**, **0 overflow** (di luar badge `Eceran`), **100% font `Inter`**, dan tugas **A1–A6 selesai**.
+- [BU] Langkah selanjutnya di **`Odooca-FMCG Field Apps`**: kerjakan **A5 (`01 Login` + alpha Scrim/MapPreview)** dan **A7 (Celah Komponen Library)**, lalu **Tugas B (Prototype Flows & Developer Handoff)**.
+
 ## 2026-11-28 — [F] Desain Penpot: audit menyeluruh 5 batch (42 artboard) di Screens B (antigravity)
 
 - [F] Scan penuh 42 layar (`04 · Screens B`) dalam 5 batch kecil: **0 teks demo/placeholder** tersisa (`demoTextsCount: 0`); **39 dari 42 layar** berstatus **0 overflow** (`> 1,5 px`, mengabaikan badge `Eceran`).
