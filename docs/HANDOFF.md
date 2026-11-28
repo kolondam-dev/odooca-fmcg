@@ -1,3 +1,9 @@
+## 2026-11-28 — [F] Desain Penpot: Tugas B (Prototype Flows & Developer Handoff Android Compose) (antigravity)
+
+- [F] **Developer Handoff (`B3` & `B4`)**: Dokumen `docs/ui/ANDROID_DESIGN_HANDOFF.md` dibuat lengkap memetakan token Penpot $\rightarrow$ `Tokens.kt` & `Type.kt` (`OdoocaColors`, `OdoocaSpacing`, `OdoocaRadius`, `OdoocaSize`, `InterFamily`), aturan safe-area (`44/34/16 dp`), spesifikasi Motion & Haptics, daftar komponen/varian, dan 75 layar.
+- [BU] **Prototype Flows (`B1` & `B2`)**: Skrip 4 flow utama + interactive overlay (`37, 38`) pada `Odooca · Screens B` sempat menyentuh timeout 30s di akhir panggilan; perlu 1 pengecekan cepat `page.flows` saat tab aktif kembali untuk memastikan keempat flow tersimpan utuh.
+- [F] Menjawab pertanyaan **A9 (2.1–2.4)** kepada pemilik tanpa menghapus komponen/layar apa pun.
+
 ## 2026-11-28 — [F] Desain Penpot: A7 tuntas di 02 · Components (AppHeader, ListItem, ChecklistStep, SegmentedTabs, MapPreview, StatCard) (antigravity)
 
 - [F] **`AppHeader`**: Varian ke-7 *Title-only* (`["Title", "Spacer"]`).
