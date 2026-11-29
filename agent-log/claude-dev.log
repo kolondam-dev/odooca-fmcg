@@ -483,3 +483,7 @@
 [2026-11-29T17:07:43+07:00] [INFO] BE-20e bukti konkurensi K38/K39
 - tes dua transaksi: validasi vs native reconcile; verifikasi vs tolak dua urutan; tanpa perubahan kode produksi
 - Task managed by claude-dev agent at 2026-11-29T17:07:43+07:00
+
+[2026-11-29T17:33:26+07:00] [INFO] PR #220 perbaikan HOLD
+- assertion K39: pemakaian ulang mutasi setelah tolak; verified_at kosong saat tolak menang
+- Task managed by claude-dev agent at 2026-11-29T17:33:26+07:00

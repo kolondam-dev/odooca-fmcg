@@ -795,6 +795,8 @@ class TestCollectionReceiptConcurrency(TransactionCase):
         db, ids = self._setup()
         first_move = ids["moves"][0]
         receipt_id = self._transfer_receipt_id(db, ids, ids["sheet"], first_move, ids["lines"][first_move], "TRF-RACE")
+        ids["other_receipt"] = self._transfer_receipt_id(  # penerimaan lain (SJP lain) untuk uji pemakaian ulang mutasi
+            db, ids, ids["sheet2"], ids["move2"], ids["line2"], "TRF-OTHER")
         cr1 = db.cursor()
         cr1.execute("SET LOCAL lock_timeout = '20s'")
         env1 = api.Environment(cr1, ids[first_uid_key[0]][first_uid_key[1]], {})
@@ -822,19 +824,28 @@ class TestCollectionReceiptConcurrency(TransactionCase):
             self.assertNotIn("error", outcome, outcome.get("error"))
         with db.cursor() as cr:
             cr.execute(
-                "SELECT r.state, r.verifier_id, r.mutation_reference, bool_and(l.holds_invoice) "
+                "SELECT r.state, r.verifier_id, r.verified_at, r.mutation_reference, bool_and(l.holds_invoice) "
                 "FROM id_collection_receipt r JOIN id_collection_receipt_line l ON l.receipt_id = r.id "
                 "WHERE r.id = %s GROUP BY r.id", (receipt_id,))
-            return cr.fetchone(), ids
+            return cr.fetchone(), ids, db
 
     @staticmethod
     def _verify(env, ids, receipt_id):
         env["id.collection.receipt"].browse(receipt_id).verify_transfer("MUT-RACE-2", 1000)
 
     def test_verification_wins_then_reject_waits_and_rejects_releasing_protection_and_mutation(self):
-        row, ids = self._race_transfer(self._verify, ("finances", 0), self._reject, ("accountants", 0), False)
-        self.assertEqual((row[0], row[1], row[3]), ("rejected", ids["finances"][0], False))
+        row, ids, db = self._race_transfer(self._verify, ("finances", 0), self._reject, ("accountants", 0), False)
+        self.assertEqual((row[0], row[1], row[4]), ("rejected", ids["finances"][0], False))
+        # Mutasi yang dilepas penolakan bisa memverifikasi penerimaan lain (transaksi baru, perusahaan sama).
+        with db.cursor() as cr:
+            env = api.Environment(cr, ids["finances"][1], {})
+            env["id.collection.receipt"].browse(ids["other_receipt"]).verify_transfer("mut-race-2", 1000)
+            env.flush_all()
+            cr.execute("SELECT state, mutation_reference FROM id_collection_receipt WHERE id = %s",
+                       (ids["other_receipt"],))
+            self.assertEqual(cr.fetchone(), ("finance_verified", "mut-race-2"))
+            cr.commit()
 
     def test_reject_wins_then_verification_waits_and_is_refused_without_metadata(self):
-        row, _ids = self._race_transfer(self._reject, ("accountants", 0), self._verify, ("finances", 0), True)
-        self.assertEqual(row, ("rejected", None, None, False))
+        row, _ids, _db = self._race_transfer(self._reject, ("accountants", 0), self._verify, ("finances", 0), True)
+        self.assertEqual(row, ("rejected", None, None, None, False))  # tanpa verifier, waktu, maupun referensi
