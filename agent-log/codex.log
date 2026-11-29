@@ -1009,3 +1009,10 @@
 - [F] Separate native pilot ORM read-only probe verified company bank journal BNK1 default account 11120001 active asset_cash. SKU/location CSV docs/reviews/PR213_LOTLESS_PROVENANCE_20261129.csv: 150 SKUs at WH/Stock, 100 cartons each, 835800 pcs / 15000 cartons / 3678580000, reserved 0. No done lot-less stock move lines observed.
 - [BU] Pilot full posted PAY-AP-05 audit and absolute stock/AP after committed apply not executed. Warehouse and Finance baseline disposition, full regression (planner selects 11 suites) and owner authorization pending. Test impact TAMBAH: unit counterexamples and canonical F4 pass, not a pilot PASS. July frozen; committed clone apply, live/demo deploy and live chart changes HOLD.
 - Task managed by codex agent at 2026-11-29T17:13:25+07:00
+
+[2026-11-29T17:22:49+07:00] [INFO] PR213 AP residual reconstructed at cutoff; old full regression ref failed to pin
+- [F] Owner caught historical cutoff defect: AML date <= Aug 31 but current amount_residual fell after a September payment. Rebuild payable residual from posted credit-minus-debit and partial reconciliations with max_date <= cutoff; missing effective date aborts. No relaxation of per-account GL or unexpected-account checks.
+- [F] Counterexample August bill fully settled September 1 remains 100 payable on August 31 despite current residual zero; both bill and payment net to zero on September 1. Pre-cutoff partial mismatch still fails; undated partial fails closed. Unit tests 103 + 9 subtests PASS; ruff and manifests PASS. Test impact TAMBAH; new exact-source F4 needed.
+- [F] Owner full regression run 46251684055 (earlier d5891c0a) failed before product tests: checkout treated short SHA as branch/tag, none found; all substantive suites skipped. Rerun with 40-character SHA on revised candidate. Not a product FAIL or regression PASS.
+- [BU] Pilot committed apply and post-commit absolute audits pending. Lot-less baseline 15000 cartons / 3678580000 still open for warehouse/Finance. July freeze; clone committed apply, deploy, live/demo apply and chart live HOLD.
+- Task managed by codex agent at 2026-11-29T17:22:49+07:00

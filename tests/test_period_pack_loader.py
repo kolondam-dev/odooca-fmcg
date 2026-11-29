@@ -3396,7 +3396,7 @@ class TestAuditPayableAndStockScopes(unittest.TestCase):
             MockRecord(account_id=MockRecord(code="21100010"), credit=394350000,
                        debit=0, amount_residual=-394350000),
         ]
-        gl, residual = _ap_account_balances(lines)
+        gl, residual = _ap_account_balances(lines, "2026-08-31")
         self.assertEqual(gl, {"211000": Decimal("7271787600"),
                               "21100010": Decimal("394350000")})
         self.assertEqual(residual, gl)
@@ -3415,11 +3415,48 @@ class TestAuditPayableAndStockScopes(unittest.TestCase):
 
         mismatch_env = {"account.move.line": _SearchStub([
             MockRecord(account_id=MockRecord(code="211000"), credit=100,
-                       debit=0, amount_residual=-40),
+                       debit=0, amount_residual=-40,
+                       matched_debit_ids=[MockRecord(amount=60, max_date="2026-08-30")]),
         ])}
         mismatch = audit_period_ap_to_gl(mismatch_env, company, "2026-08-31", ("211000",))
         self.assertTrue(any("payable account 211000 GL" in item and "open residual" in item
                             for item in mismatch["mismatches"]))
+
+    def test_ap_cutoff_ignores_payment_reconciled_after_cutoff(self):
+        """A September payment cannot erase an August payable at Aug 31."""
+        bill = MockRecord(
+            account_id=MockRecord(code="211000"), credit=100, debit=0,
+            amount_residual=0, reconciled=True,
+            matched_debit_ids=[MockRecord(amount=100, max_date="2026-09-01")],
+        )
+        gl_aug, residual_aug = _ap_account_balances([bill], "2026-08-31")
+        self.assertEqual(gl_aug["211000"], Decimal(100))
+        self.assertEqual(residual_aug["211000"], Decimal(100))
+        report = audit_period_ap_to_gl(
+            {"account.move.line": _SearchStub([bill])}, MockRecord(id=1),
+            "2026-08-31", ("211000",),
+        )
+        self.assertEqual(report["mismatches"], [])
+        self.assertEqual(report["per_account"]["211000"]["open_residual"], "100.00")
+
+        # At September cutoff, the September debit and matching credit are both
+        # in scope. Same current residual, different historical observation.
+        payment = MockRecord(
+            account_id=MockRecord(code="211000"), credit=0, debit=100,
+            amount_residual=0,
+            matched_credit_ids=[MockRecord(amount=100, max_date="2026-09-01")],
+        )
+        gl_sep, residual_sep = _ap_account_balances([bill, payment], "2026-09-01")
+        self.assertEqual(gl_sep["211000"], Decimal(0))
+        self.assertEqual(residual_sep["211000"], Decimal(0))
+
+    def test_ap_cutoff_rejects_undated_reconciliation(self):
+        line = MockRecord(
+            account_id=MockRecord(code="211000"), credit=100, debit=0,
+            matched_debit_ids=[MockRecord(amount=100, max_date=None)],
+        )
+        with self.assertRaisesRegex(StateInconsistencyError, "missing effective date"):
+            _ap_account_balances([line], "2026-08-31")
 
     def test_stock_scope_separates_quarantine_and_lotless_stock(self):
         product = MockRecord(id=1, standard_price=100.0)

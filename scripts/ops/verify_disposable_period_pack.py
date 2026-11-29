@@ -923,18 +923,34 @@ def audit_period_ap_bank_sources(env, company, rows, profile=None):
     }
 
 
-def _ap_account_balances(lines):
-    """Pure helper: posted payable lines -> (GL balance, open residual) per code."""
+def _ap_account_balances(lines, cutoff):
+    """Posted payable GL and credit-positive residual effective at cutoff.
+
+    ``amount_residual`` is a *current* field, not a historical one. Rebuild
+    each line from its posted balance and partial reconciliations whose
+    effective max_date is no later than the same GL cutoff (as in the AR
+    tie-out). Later settlements cannot erase a payable at the earlier date.
+    """
     gl = {}
     residual = {}
     for line in lines:
         code = getattr(getattr(line, "account_id", None), "code", None)
         if not code:
             continue
-        gl[code] = gl.get(code, ZERO) + _dec(getattr(line, "credit", 0)) - _dec(getattr(line, "debit", 0))
-        # Odoo account.move.line residual follows debit-positive balance sign;
-        # payable credits are negative. Compare both sides credit-positive.
-        residual[code] = residual.get(code, ZERO) - _dec(getattr(line, "amount_residual", 0))
+        balance = _dec(getattr(line, "credit", 0)) - _dec(getattr(line, "debit", 0))
+        gl[code] = gl.get(code, ZERO) + balance
+        effective = balance
+        for part in getattr(line, "matched_debit_ids", None) or []:
+            if not getattr(part, "max_date", None):
+                raise StateInconsistencyError(f"AP account {code}: reconciliation missing effective date")
+            if str(part.max_date) <= str(cutoff):
+                effective -= _dec(part.amount)
+        for part in getattr(line, "matched_credit_ids", None) or []:
+            if not getattr(part, "max_date", None):
+                raise StateInconsistencyError(f"AP account {code}: reconciliation missing effective date")
+            if str(part.max_date) <= str(cutoff):
+                effective += _dec(part.amount)
+        residual[code] = residual.get(code, ZERO) + effective
     return gl, residual
 
 
@@ -947,7 +963,7 @@ def audit_period_ap_to_gl(env, company, cutoff, expected_accounts):
         ("parent_state", "=", "posted"),
         ("date", "<=", cutoff),
     ])
-    gl, residual = _ap_account_balances(lines)
+    gl, residual = _ap_account_balances(lines, cutoff)
     observed = {
         code for code in set(gl) | set(residual)
         if abs(gl.get(code, ZERO)) > CENT or abs(residual.get(code, ZERO)) > CENT

@@ -1,3 +1,10 @@
+## 2026-11-29T17:22:49+07:00 - Codex - Residual AP as-of cutoff; full regression lama gagal di pin ref
+
+**[F]** Owner menemukan audit AP memfilter tanggal jurnal sampai 31 Agustus tetapi membaca `amount_residual` hari ini. Verifier kini merekonstruksi residual kredit-positif dari saldo AML dan `matched_debit_ids`/`matched_credit_ids` hanya jika `max_date <= cutoff`; rekonsiliasi tanpa tanggal gagal-closed. Kontrol tes bill Agustus lunas 1 September membuktikan residual 31 Agustus tetap 100 meski residual kini nol, serta pembayaran efektif di September; mismatch sebelum cutoff tetap gagal. `ruff` PASS, 103 tes + 9 subtests, manifest PASS. Dampak test **TAMBAH**: F4 exact-source pada kode baru dan full regression perlu diulang.
+**[F]** Full Regression Gate milik owner `46251684055` untuk `d5891c0a` FAIL pada *Pin candidate SHA* karena input ref pendek dianggap nama branch/tag yang tidak ada; semua suite substansial ter-skip. Bukan FAIL kode maupun PASS regresi. Gunakan SHA penuh 40 karakter untuk run berikutnya.
+**[BU]** Audit pasca-apply ter-commit pada clone belum ada; 15000 karton tanpa lot (`3678580000`) masih temuan baseline terbuka. Juli freeze; apply clone ter-commit, deploy, live/demo apply dan perubahan chart live HOLD. Rincian: `docs/reviews/PR213_REHEARSAL_PREFLIGHT_20261129.md`.
+**Signature:** task managed by codex at 2026-11-29T17:22:49+07:00
+
 ## 2026-11-29T17:13:25+07:00 - Codex - F4 exact-source 818c5fa3 PASS, apply clone HOLD
 
 **[F]** Kandidat kode `818c5fa31d31464bfcbec7c9d019fbc37f56165b` sudah di remote. Run F4 `46237588982` checkout SHA ini (headSha event adalah `main`), Scenario A/B, audit final, fault injection dan kontrol salah-invoice AR PASS. F4 kanonikal memeriksa `PAY-AP-05` lewat ORM `BNK1 -> 101401`, payable `211000`, reconciled; audit AP-to-GL `211000` GL=residual `7666137600.00`; scope karantina `73423400`, stok fisik ber-lot `11924321400`, lot-less 0.
