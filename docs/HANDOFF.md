@@ -1,3 +1,8 @@
+## 2026-11-29 — [BU] BE-20e 3/n: verifikasi finance transfer (claude-dev)
+
+- [BU] Grup `group_ar_finance`; `verify_transfer(mutation_reference, mutation_amount)`: transfer `posted` → `finance_verified` (pelaku, waktu, referensi mutasi, nominal = total penerimaan); satu mutasi untuk satu penerimaan aktif (indeks unik parsial). `accounting_validate` kini menerima transfer `finance_verified` ke jurnal bank (verifikator ≠ accounting); transfer tidak bisa melompat ke accounting.
+- [A] 3 tes fungsional baru; tes dua transaksi untuk verifikasi = K39. Giro, selisih kas, UI = berikutnya. `collection_v2` tetap OFF. Bukti CI per SHA di komentar PR.
+
 ## 2026-11-29 — [BU] BE-20e 2/n PR #214: keputusan tanggal jurnal (claude-dev)
 
 - [BU] Pemilik menetapkan: kas custody terlambat dijurnal pada hari uang diterima (WITA dari `occurred_at`); periode terkunci ditolak, tanpa tanggal pengganti. Kode tidak berubah. K38 diperbarui. Konfirmasi tertulis Finance tetap diminta Supervisor. `collection_v2` tetap OFF.

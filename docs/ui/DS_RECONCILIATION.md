@@ -374,3 +374,8 @@ Daftar faktur server dipotong 50 (jatuh tempo tertua dulu). Hasil `mustCollectTo
 - Tanggal jurnal = hari uang diterima (WITA dari `occurred_at`), bukan `collect_date`; periode terkunci (fiscalyear/hard) ditolak eksplisit tanpa digeser. Aturan ini **ditetapkan pemilik pada 2026-11-29** (hari uang diterima WITA; periode terkunci ditolak, tanpa tanggal pengganti); konfirmasi tertulis Finance masih diminta Supervisor.
 - Penerimaan dengan selisih kas diblokir (belum ada penyelesaian selisih); transfer (verifikasi finance) dan giro belum ada; jurnal kas/bank dipilih eksplisit oleh accounting (pemetaan jurnal per metode menunggu konfirmasi akuntan [BU]).
 - Belum ada UI/wizard accounting; `collection_v2` tetap OFF.
+
+### K39 — Verifikasi transfer (BE-20e 3/n): bukti dan cakupan tertunda
+
+- `verify_transfer(reference, amount)` (grup `group_ar_finance`): nominal mutasi harus sama dengan total penerimaan (selisih = tolak penerimaan); satu mutasi (company + referensi tanpa beda huruf) hanya untuk satu penerimaan `finance_verified`/`accounting_validated` (indeks unik parsial). Accounting memposting ke jurnal **bank**; verifikator tidak boleh sekaligus accounting atas penerimaan yang sama.
+- **Belum** ada tes dua transaksi untuk verifikasi (verifikasi vs tolak, dua verifikasi dengan mutasi sama); bukti hanya tes fungsional + CI. Pencocokan mutasi rekening otomatis/impor mutasi, rekening perusahaan terdaftar (tujuan transfer), dan UI finance belum ada. Pemilihan jurnal bank oleh accounting tetap eksplisit (pemetaan menunggu akuntan [BU]).
