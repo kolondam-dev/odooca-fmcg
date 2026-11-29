@@ -1,3 +1,9 @@
+## 2026-11-29T17:46:40+07:00 — PR #218: monitoring lintas mata uang (Codex)
+
+- [F] Jumlah baris SO terkonfirmasi pada ringkasan sama dengan detail. Jumlah baris dan klaim meliputi semua mata uang. Nominal diskon, potensi klaim, dan penyelesaian diberi label mata uang program. Detail menyediakan filter Mata Uang.
+- Dampak tes **TAMBAH**. Regresi ORM satu program IDR memeriksa tahap SO dan klaim USD saja, lalu IDR dan USD. Cakupan CI mencakup instalasi dan upgrade Odoo.
+- [BU] Runtime Odoo menunggu CI pada HEAD perbaikan.
+
 ## 2026-11-29T14:14:05+07:00 — PR #218: tindak lanjut review approval dan klaim (Codex)
 
 - [F] Atribusi keputusan diisi melalui aksi persetujuan. Tier yang telah memiliki aktor keputusan dilindungi dari edit biasa. Pemilih manual klaim memakai domain yang sama dengan tombol muat, termasuk periode WITA dan pengecualian klaim aktif.

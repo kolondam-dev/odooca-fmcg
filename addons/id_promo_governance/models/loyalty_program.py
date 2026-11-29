@@ -94,38 +94,53 @@ class LoyaltyProgram(models.Model):
         copy=False,
     )
     total_claimable_amount = fields.Monetary(
-        string="Total Tagihan Klaim Terkumpul",
+        string="Potential Claim Amount (Program Currency)",
         compute="_compute_claim_totals",
         currency_field="currency_id",
-        help="Total akumulasi rupiah diskon promosi yang dapat ditagihkan kembali ke prinsipal",
+        help="Claimable discounts from confirmed sales lines in the program currency.",
     )
     order_line_count = fields.Integer(
-        string="Jumlah Transaksi Terkait",
+        string="Confirmed Sales Lines (All Currencies)",
         compute="_compute_claim_totals",
     )
 
-    def _compute_claim_totals(self):
-        groups = self.env["sale.order.line"]._read_group([
+    def _confirmed_sales_lines_domain(self):
+        return [
             ("promo_reporting_program_id", "in", self.ids),
             ("order_id.state", "=", "sale"),
-        ], ["promo_reporting_program_id", "currency_id"], [
-            "__count", "promo_discount_amount:sum", "promo_claim_amount:sum",
-        ])
-        totals = {(program.id, currency.id): (count, discount, claim)
-                  for program, currency, count, discount, claim in groups}
+        ]
+
+    @api.depends("currency_id")
+    def _compute_claim_totals(self):
+        groups = self.env["sale.order.line"]._read_group(
+            self._confirmed_sales_lines_domain(),
+            ["promo_reporting_program_id", "currency_id"],
+            ["__count", "promo_discount_amount:sum", "promo_claim_amount:sum"],
+        )
         for program in self:
-            program.order_line_count, program.monitored_discount_amount, program.total_claimable_amount = (
-                totals.get((program.id, program.currency_id.id), (0, 0, 0))
-            )
+            program.order_line_count = 0
+            program.monitored_discount_amount = 0
+            program.total_claimable_amount = 0
+        for program, currency, count, discount, claim in groups:
+            program.order_line_count += count
+            if currency == program.currency_id:
+                program.monitored_discount_amount = discount
+                program.total_claimable_amount = claim
 
     monitored_discount_amount = fields.Monetary(
-        string="Confirmed Discount", compute="_compute_claim_totals", currency_field="currency_id",
+        string="Confirmed Discount (Program Currency)",
+        compute="_compute_claim_totals", currency_field="currency_id",
     )
-    confirmed_claim_count = fields.Integer(compute="_compute_confirmed_claims", groups="sales_team.group_sale_manager")
+    confirmed_claim_count = fields.Integer(
+        string="Confirmed Claims (All Currencies)",
+        compute="_compute_confirmed_claims", groups="sales_team.group_sale_manager",
+    )
     settled_claim_amount = fields.Monetary(
+        string="Settled Claim Amount (Program Currency)",
         compute="_compute_confirmed_claims", currency_field="currency_id", groups="sales_team.group_sale_manager",
     )
 
+    @api.depends("currency_id")
     def _compute_confirmed_claims(self):
         groups = self.env["id.promo.claim"]._read_group(
             [("program_id", "in", self.ids), ("state", "in", ["submitted", "approved", "settled"])],
@@ -217,11 +232,18 @@ class LoyaltyProgram(models.Model):
 
     def action_view_claims(self):
         self.ensure_one()
+        search_view = self.env.ref("id_promo_governance.view_sale_order_line_promo_claim_search")
         return {
             "name": _("Rincian Klaim Tagihan Promosi: %s") % self.name,
             "type": "ir.actions.act_window",
             "res_model": "sale.order.line",
             "view_mode": "list,pivot,form",
-            "domain": [("promo_reporting_program_id", "=", self.id), ("order_id.state", "in", ["sale", "done"])],
+            "views": [
+                (self.env.ref("id_promo_governance.view_sale_order_line_promo_claim_tree").id, "list"),
+                (self.env.ref("id_promo_governance.view_sale_order_line_promo_claim_pivot").id, "pivot"),
+                (False, "form"),
+            ],
+            "search_view_id": (search_view.id, search_view.name),
+            "domain": self._confirmed_sales_lines_domain(),
             "context": {"create": False},
         }

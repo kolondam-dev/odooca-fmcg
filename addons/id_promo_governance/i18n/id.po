@@ -47,3 +47,28 @@ msgstr "Catat Penolakan Prinsipal"
 #: model_terms:ir.ui.view,arch_db:id_promo_governance.view_promo_claim_form
 msgid "Record Settlement"
 msgstr "Catat Penyelesaian Klaim"
+
+#. module: id_promo_governance
+#: model:ir.model.fields,field_description:id_promo_governance.field_loyalty_program__order_line_count
+msgid "Confirmed Sales Lines (All Currencies)"
+msgstr "Baris SO Terkonfirmasi (Semua Mata Uang)"
+
+#. module: id_promo_governance
+#: model:ir.model.fields,field_description:id_promo_governance.field_loyalty_program__confirmed_claim_count
+msgid "Confirmed Claims (All Currencies)"
+msgstr "Jumlah Klaim Terkonfirmasi (Semua Mata Uang)"
+
+#. module: id_promo_governance
+#: model:ir.model.fields,field_description:id_promo_governance.field_loyalty_program__monitored_discount_amount
+msgid "Confirmed Discount (Program Currency)"
+msgstr "Diskon Terkonfirmasi (Mata Uang Program)"
+
+#. module: id_promo_governance
+#: model:ir.model.fields,field_description:id_promo_governance.field_loyalty_program__total_claimable_amount
+msgid "Potential Claim Amount (Program Currency)"
+msgstr "Potensi Klaim (Mata Uang Program)"
+
+#. module: id_promo_governance
+#: model:ir.model.fields,field_description:id_promo_governance.field_loyalty_program__settled_claim_amount
+msgid "Settled Claim Amount (Program Currency)"
+msgstr "Nominal Klaim Selesai (Mata Uang Program)"
