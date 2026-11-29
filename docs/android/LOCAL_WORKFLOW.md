@@ -245,6 +245,10 @@ Mulai [DEV-03A](DEV_SPEC.md) pada branch Dev dengan main `cbb3e780ced248b64a5af3
 - **Lead:** Ulang probe HTTP pada SHA integrasi dan jalankan job setelah checkpoint tersedia. Room file-backed membuktikan pemulihan SENDING; bukti runtime QUEUED setelah lost receipt dicatat terpisah. PR tetap draft/HOLD.
 - **Design:** Lanjutkan DES-02/D01. DEV-03B tetap checkpoint tersendiri.
 
+### Tindak lanjut probe integrasi DEV-03A
+
+Rerun host pada `493ba44` tanggal 29 November 2026 WITA gagal dengan `DEV-03A first evidence failed`; TLS/backend start dan cleanup lulus (nol resource Docker). Run terjadi pada hari Minggu. Penyebab spesifik belum terkonfirmasi karena harness hanya mencetak fase. **Dev:** periksa apakah hari operasional fixture memicu kegagalan, buat prasyarat atau clock fixture eksplisit, dan catat diagnosis tersanitasi agar kegagalan first dapat dibedakan (login, snapshot, scope, atau command). Sertakan bukti rerun bersama checkpoint job KVM. **Lead:** PR #217 tetap draft/HOLD.
+
 ## Penugasan yang dilanjutkan
 
 | Tim | Dependensi dan ruang lingkup | Acceptance checkpoint |
