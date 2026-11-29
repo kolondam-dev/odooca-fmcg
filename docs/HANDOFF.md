@@ -1,3 +1,10 @@
+## Serah terima retur driver ke SPV gudang (codex)
+
+- Odoo mencatat konfirmasi pada retur native yang sudah divalidasi, dengan POD partial/rejected yang cocok. Ringkasan per baris membandingkan unit yang seharusnya kembali dan unit diterima. Selisih perlu catatan SPV. Konfirmasi menyimpan penerima, waktu, dan tautan POD tanpa mutasi stok baru.
+- Slice awal memakai hak akses Warehouse Manager dan satu konfirmasi per POD. Jumlah tiap lot dan kondisi stok tetap mengikuti penerimaan native Odoo.
+- Dampak tes TAMBAH. Regresi mencakup mutasi stok native, akses SPV, replay konfirmasi, dan catatan selisih. Runtime Odoo menunggu CI.
+- Berikutnya slotting dan putaway. Blueprint FEFO mensyaratkan master rak/bin, kapasitas, dan aturan penempatan yang terverifikasi sebelum aktivasi.
+
 ## 2026-11-28T19:29:21+07:00 — Integrasi main ke PR #213 (Codex-Cloud1)
 
 - [F] Integrasi main 5b216da. Konflik terbatas pada HANDOFF dan log Codex. Entri kedua cabang dipertahankan.
