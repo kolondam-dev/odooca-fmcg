@@ -35,6 +35,7 @@ from decimal import Decimal, ROUND_HALF_UP
 import hashlib
 import json
 import logging
+import os
 from pathlib import Path
 import sys
 from typing import Any, Dict, List, Optional, Tuple
@@ -359,12 +360,54 @@ class PeriodPackReader:
         return self.read_csv("opex.csv")
 
 
-# Frozen synthetic register label -> company-local bank journal code.
-# The GL account is resolved from the journal configuration instead of a hardcoded
-# code, because the live, demo and disposable charts use different bank account
-# codes (e.g. 11120001) while the pack only carries a free-text bank label.
-AP_BANK_SOURCE_JOURNALS = {"Bank Mandiri Rekening Operasional": "BNK1"}
+# Frozen synthetic register label -> explicit per-target journal/account binding.
+# The pack only carries a free-text bank label. Bank account codes differ per
+# chart, so every authorized target pins the exact GL account; an account-type
+# check alone does not prove that a journal points at the right bank account.
+# Evidence: perpetual_ap_payments.csv binds PAY-AP-01..04 (same label) to the
+# pilot journal BNK1, which posts through account 11120001. The canonical F4
+# chart binds the same journal to 101401.
+AP_BANK_SOURCE_BINDINGS = {
+    "Bank Mandiri Rekening Operasional": {
+        "canonical": ("BNK1", "101401"),
+        "pilot": ("BNK1", "11120001"),
+    },
+}
+AP_BANK_DEFAULT_PROFILE = "canonical"
+AP_BANK_PROFILE_ENV = "FMCG_AP_BANK_PROFILE"
 AP_BANK_ACCOUNT_TYPE = "asset_cash"
+
+# Explicit payable accounts per authorized target profile. The canonical chart
+# has one payable control account; the pilot baseline still carries 30 July OPEX
+# bills on the legacy 21100010 account until Finance decides the live mapping.
+AP_PAYABLE_ACCOUNTS = {
+    "canonical": ("211000",),
+    "pilot": ("211000", "21100010"),
+}
+
+
+def resolve_ap_bank_binding(
+    source: Optional[str], profile: Optional[str] = None
+) -> Tuple[str, str, str]:
+    """Return ``(profile, journal_code, account_code)`` for a pack bank label.
+
+    Selection is explicit: the caller passes a profile, or the operator sets
+    ``FMCG_AP_BANK_PROFILE``. Unknown labels, unknown profiles and missing
+    bindings fail closed instead of falling back to an account-type guess.
+    """
+    selected = (profile or os.environ.get(AP_BANK_PROFILE_ENV) or AP_BANK_DEFAULT_PROFILE).strip()
+    bindings = AP_BANK_SOURCE_BINDINGS.get(source)
+    if not bindings:
+        raise PreflightContinuityError(f"unmapped bank source {source!r}.")
+    binding = bindings.get(selected)
+    if not binding:
+        raise PreflightContinuityError(
+            f"bank source {source!r} has no binding for profile {selected!r} "
+            f"(known profiles: {sorted(bindings)})."
+        )
+    journal_code, account_code = binding
+    return selected, journal_code, account_code
+
 
 OPEX_CATEGORY_ACCOUNT_MAP = {
     "Logistik Rutin": "610100",
@@ -390,6 +433,7 @@ class GenericPeriodPackLoader:
         strict: bool = True,
         company_id: Optional[int] = None,
         reader: Optional[PeriodPackReader] = None,
+        ap_bank_profile: Optional[str] = None,
     ):
         # Optimasi performa Odoo ORM saat pemuatan seed massal (meniadakan overhead chatter dan mail tracking)
         if callable(getattr(env, "__call__", None)) and hasattr(env, "context") and isinstance(getattr(env, "context", None), dict):
@@ -410,6 +454,7 @@ class GenericPeriodPackLoader:
         self.dry_run = dry_run
         self.strict = strict
         self.company_id = company_id
+        self.ap_bank_profile = ap_bank_profile
 
         # 1. Manifest verification
         self.manifest = PeriodPackManifest(self.pack_dir)
@@ -3753,9 +3798,10 @@ class GenericPeriodPackLoader:
 
     def _resolve_ap_bank_journal(self, row):
         source = row.get("bank_source")
-        code = AP_BANK_SOURCE_JOURNALS.get(source)
-        if not code:
-            raise PreflightContinuityError(f"AP payment {row['ap_payment_id']}: unmapped bank source {source!r}.")
+        try:
+            profile, code, account_code = resolve_ap_bank_binding(source, self.ap_bank_profile)
+        except PreflightContinuityError as exc:
+            raise PreflightContinuityError(f"AP payment {row['ap_payment_id']}: {exc}") from exc
         journals = self.env["account.journal"].sudo().search([
             ("company_id", "=", self.company.id), ("type", "=", "bank"), ("code", "=", code),
         ], limit=2)
@@ -3768,20 +3814,26 @@ class GenericPeriodPackLoader:
         account = journal.default_account_id
         if not account:
             raise PreflightContinuityError(
-                f"AP payment {row['ap_payment_id']}: bank journal {code} has no default liquidity account."
+                f"AP payment {row['ap_payment_id']}: bank journal {code} has no default liquidity account "
+                f"(profile {profile!r} expects account {account_code})."
             )
         account = account.with_company(self.company)
-        account_code = getattr(account, "code", None)
+        actual_code = getattr(account, "code", None)
         account_type = getattr(account, "account_type", None)
+        if actual_code != account_code:
+            raise PreflightContinuityError(
+                f"AP payment {row['ap_payment_id']}: bank journal {code} is bound to account "
+                f"{actual_code!r}, but profile {profile!r} expects {account_code!r}."
+            )
         if account_type != AP_BANK_ACCOUNT_TYPE:
             raise PreflightContinuityError(
                 f"AP payment {row['ap_payment_id']}: bank journal {code} default account "
-                f"{account_code!r} is not a bank/cash ({AP_BANK_ACCOUNT_TYPE}) account."
+                f"{actual_code!r} is not a bank/cash ({AP_BANK_ACCOUNT_TYPE}) account."
             )
         if not getattr(account, "active", True):
             raise PreflightContinuityError(
                 f"AP payment {row['ap_payment_id']}: bank journal {code} default account "
-                f"{account_code!r} is archived."
+                f"{actual_code!r} is archived."
             )
         company_ids = getattr(account, "company_ids", None)
         if company_ids is not None:
@@ -3789,11 +3841,12 @@ class GenericPeriodPackLoader:
             if ids and self.company.id not in ids:
                 raise PreflightContinuityError(
                     f"AP payment {row['ap_payment_id']}: bank journal {code} default account "
-                    f"{account_code!r} does not belong to company {self.company.id}."
+                    f"{actual_code!r} does not belong to company {self.company.id}."
                 )
         self.ap_bank_evidence = {
+            "profile": profile,
             "journal": code,
-            "account_code": account_code,
+            "account_code": actual_code,
             "account_type": account_type,
         }
         return journal

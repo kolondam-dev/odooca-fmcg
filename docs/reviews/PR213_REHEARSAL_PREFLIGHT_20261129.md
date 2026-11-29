@@ -63,7 +63,7 @@ Owner authorized exactly seven canonical accounts for **rehearsal clone only**, 
 | AP-to-GL | `394350000` | 30 pre-existing July OPEX bills remain open on the old payable `21100010`: 27 x `3550000` + `185000000` + `68500000` + `45000000` = `394350000`. Pack-created August bills use the canonical `211000` (`7271787600`). The oracle compares the residual of **all** open bills with a **single** account, which cannot hold while the baseline still uses `21100010`. |
 
 - [F] Worked example `KPA-ABC-01`: baseline = `25440` pcs lot `LOT-TOS-20260701-13` + `12000` pcs lot-less; after apply the lot holds `8040` pcs (67 cartons, equal to `closing_state_20260831.json`) and the reported SKU total is `20040` pcs. The lot-level movement is correct; only the lot-less layer is extra.
-- [F] Remaining `73423400` (0.62%) between the closing valuation oracle (`11924321400`, per-lot pack cost) and GL/lot quant valuation (`11997744800`, product `standard_price`) is a costing-precision difference, not a quantity difference. [BU] Finance/COGS must decide whether the oracle or the product cost should be aligned.
+- [F] Corrected: the `73423400` gap is **not** a costing difference. It is exactly the valuation of the quarantine quants after the apply: all internal lot-tracked stock `11997744800` minus quarantine `73423400` = `11924321400`, which equals the closing valuation oracle to the cent. Baseline quarantine is 8 quants / `320` pcs / `1963200`; the apply moves further stock into quarantine, so the physical (non-quarantine) valuation still ties out exactly. No residual costing difference remains to explain.
 - [A] The absolute closing/stock/AP oracles in `verify_disposable_period_pack.py` are written for a database seeded only from the canonical registers. On a restored pilot baseline they cannot pass without either (a) reconciling the baseline first (assign or remove the 15,000 lot-less cartons with an authorized inventory adjustment and consolidate the payable account), or (b) an explicit, versioned baseline-delta input that is not a silent oracle relaxation.
 
 ## Disposition
@@ -72,3 +72,48 @@ Owner authorized exactly seven canonical accounts for **rehearsal clone only**, 
 - **HOLD retained.** Committed apply still needs: (1) owner authorization of a new SHA carrying the guard fix + allowlist; (2) an owner/Finance decision on the 15,000 lot-less cartons (`3678580000`) and the duplicate payable account `21100010` vs `211000`; (3) a decision on the `73423400` costing difference.
 - No oracle was weakened, no live chart account was created, no service was redeployed, and July remains frozen. Post-commit audit, replay on committed data, and DB/filestore recovery remain [BU] until those decisions land.
 - **Test impact: TAMBAH.** New unit coverage exists for journal-based bank resolution (missing/duplicate journal, missing/inactive/foreign/non-cash account) and for the explicit disposable allowlist with the forbidden-word guard still winning. Still required before a committed apply: a runtime oracle test that separates baseline opening deltas from apply movements (level: integration/savepoint on the restored disposable), with a counterexample where a real quantity error inside the apply must still fail.
+
+## Owner disposition (2026-11-29)
+
+| Item | Disposition | Status |
+| --- | --- | --- |
+| AP bank mapping | Explicit per-target binding, never an account-type guess. Canonical F4 keeps `BNK1 -> 101401`; pilot proves `BNK1 -> 11120001` from the payment source. Add a wrong-account control with the same `asset_cash` type. | Implemented in candidate diff |
+| 15,000 cartons without lot | Keep as an **open baseline finding**; require per-SKU/location provenance, proof they are not reserved or used by delivery packs, and quantity/value reports for lot-pack vs all internal stock. | Provenance collected; owner/warehouse and Finance decision pending |
+| Two payable accounts | Keep the 30 July bills on `21100010`; audit residual and GL **per account** at the same cutoff for `21100010` and `211000`, plus `PAY-AP-05` posting/reconciliation evidence. Finance still owns the live chart mapping. | Implemented in candidate diff |
+| `73423400` | Hold the costing conclusion; match quarantine location/lot first, then measure any remaining per-lot vs standard-price difference. | Resolved as quarantine valuation, not costing |
+
+### Explicit bank binding and `PAY-AP-05` evidence
+
+- [F] `AP_BANK_SOURCE_BINDINGS` now pins each target profile: `canonical` = `("BNK1", "101401")`, `pilot` = `("BNK1", "11120001")`. Selection comes from the `ap_bank_profile` argument or `FMCG_AP_BANK_PROFILE`; the default is `canonical`. Unknown labels, unknown profiles and missing bindings raise `PreflightContinuityError` (fail-closed). The `asset_cash` type check remains, but only **after** the exact account code matches.
+- [F] Source evidence: `data/registers/perpetual_ap_payments.csv` binds `PAY-AP-01..04` (same label `Bank Mandiri Rekening Operasional`) to journal `BNK1`; in the pilot those four payments post through `11120001` (outstanding `11120004`, payable `21100010`). `data/registers/periods/2026-08/ap_payments.csv` uses the same label for `PAY-AP-05`, so the pilot binding for `PAY-AP-05` is `BNK1 -> 11120001` rather than inferred from the account type.
+- [F] Real ORM check on `pr213_restore_probe_20261129`: journal `BNK1` (id 6) has default liquidity account `11120001` (`asset_cash`); `101401` does not exist in any pilot database. A control account of the same type (`11110001`) is rejected by the new exact-code check.
+- [F] The candidate loader also records `ap_bank` evidence (`profile`, journal, account code, account type) in the apply result; the rollback-only diagnostic produced `BNK1 / 11120001 / asset_cash`.
+
+### 15,000 lot-less cartons - provenance and usage
+
+- [F] The layer is 150 internal quants, exactly 100 cartons per lot-tracked SKU (`835800` pcs = `15000` cartons), all at `WH/Stock`, `reserved_quantity = 0`, `inventory_quantity = 0`, created `2026-10-30 12:25:56.421765` by uid 1 (`OdooBot`), `inventory_date = 2026-12-31`.
+- [F] No `stock_move_line` references these products with an empty lot (`0` done lines, `0` lines on pickings), so the layer is not used by any delivery pack, return or reservation. The same 150 quants exist identically in `pr110_rehearsal_20261127` and `pr110_restore_probe_20261127`, and are absent from `fmcg_staging_pr200`; the layer therefore predates the restore and the apply.
+- [F] Quantity/value report (post-diagnostic apply, rollback-only):
+
+| Scope | Cartons | Quantity (pcs) | Valuation |
+| --- | --- | --- | --- |
+| Lot-tracked, non-quarantine (physical pack) | `61412` | - | `11924321400` |
+| Quarantine (lot-tracked) | - | `320` baseline / larger after apply | `73423400` after apply (`1963200` baseline) |
+| All internal lot-tracked | - | - | `11997744800` |
+| Lot-less layer | `15000` | `835800` | `3678580000` |
+| All internal (including lot-less) | `76412` | - | `15676324800` |
+
+- [F] `stock_scope` now reports `all_internal`, `lot_tracked`, `lot_tracked_non_quarantine`, `lotless` and `quarantine` (quants, quantity, reserved quantity, valuation), flags any lot-less reservation, and fails if lot-less stock appears in done stock move lines. The lot-tracked non-quarantine valuation is compared with the closing oracle, so the lot-less layer can no longer hide inside the stock-to-GL check.
+
+### Payable per account and `PAY-AP-05`
+
+- [F] At cutoff `2026-08-31`: `21100010` GL balance = open residual = `394350000` (30 July OPEX bills: 27 x `3550000` + `185000000` + `68500000` + `45000000`); `211000` GL balance = open residual = `7271787600` (August bills). Both tie per account.
+- [F] `AP_PAYABLE_ACCOUNTS` pins the expected accounts per profile: `canonical` = `("211000",)`, `pilot` = `("211000", "21100010")`. `audit_period_ap_to_gl` compares GL and open residual **per account** at one cutoff and flags any unexpected payable account carrying a balance, any account whose GL and residual diverge by more than `50.00`, and any expected account with no balance.
+- [F] `PAY-AP-05` posting evidence: memo `PAY-AP-05`, journal `BNK1`, liquidity `11120001` (outstanding `11120004`), payable `21100010` matching the settled bill, state `paid`, reconciled. `audit_period_ap_bank_sources` re-reads these posted lines from the ORM, checks journal/company/type, exact account code, active `asset_cash` type, liquidity accounts, payable line and the bill's payable account, then state/reconciliation.
+
+### Candidate diff and test impact (TAMBAH)
+
+- Candidate changes: `scripts/ops/load_period_pack.py` (explicit bindings, resolver, `ap_bank_profile`, `AP_PAYABLE_ACCOUNTS`), `scripts/ops/verify_disposable_period_pack.py` (posted-payment AP bank audit, per-account AP-to-GL audit, stock-scope decomposition), `tests/test_period_pack_loader.py` (binding/profile/control tests, ORM-style audit tests, stock-scope test).
+- [F] Local gates: `ruff check .` PASS; `pytest tests/test_period_pack_loader.py` `101 passed + 9 subtests`; `python scripts/check_manifests.py` PASS (16 addons).
+- [F] Test impact **TAMBAH** addressed at unit level: canonical vs pilot resolution, unknown profile/label fail-closed, same-type wrong account `11110001` rejected, posted-payment binding audit, per-account AP-to-GL with unexpected-account and residual counterexamples, stock scope separation. Runtime F4 on the candidate SHA remains the acceptance gate; its result is recorded below when the dispatch completes.
+- **HOLD retained:** no committed apply, no live chart change, no redeploy, July frozen. Owner must authorize the candidate SHA and Finance must decide the live payable/bank mapping and the 15,000-carton disposition.

@@ -54,7 +54,9 @@ if str(REPO_ROOT) not in sys.path:
 
 from scripts.ops.load_period_pack import (  # noqa: E402
     AP_BANK_ACCOUNT_TYPE,
-    AP_BANK_SOURCE_JOURNALS,
+    AP_BANK_DEFAULT_PROFILE,
+    AP_BANK_PROFILE_ENV,
+    AP_PAYABLE_ACCOUNTS,
     GenericPeriodPackLoader,
     OPEX_CATEGORY_ACCOUNT_MAP,
     PeriodPackManifest,
@@ -63,6 +65,7 @@ from scripts.ops.load_period_pack import (  # noqa: E402
     StateInconsistencyError,
     _dec,
     extract_ref,
+    resolve_ap_bank_binding,
 )
 
 ZERO = Decimal("0.00")
@@ -804,25 +807,215 @@ def audit_period_rejections(env, company, reader):
     return {"checked": len(rows), "mismatches": len(mismatches), "examples": mismatches[:5]}
 
 
-def audit_period_ap_bank_sources(env, company, rows):
+def _payment_bill_payable_codes(payment):
+    """Return payable account codes of the bills reconciled by a payment."""
+    bills = getattr(payment, "reconciled_bill_ids", None)
+    if not bills:
+        bills = getattr(payment, "reconciled_invoice_ids", None)
+    codes = set()
+    for bill in bills or []:
+        for line in getattr(bill, "line_ids", None) or []:
+            if getattr(line, "account_type", None) == "liability_payable":
+                code = getattr(getattr(line, "account_id", None), "code", None)
+                if code:
+                    codes.add(code)
+    return codes
+
+
+def audit_period_ap_bank_sources(env, company, rows, profile=None):
+    """Audit the explicit per-target bank binding and the posted payment lines.
+
+    The pack only carries a free-text bank label, so the target profile must pin
+    the exact journal and GL account. The posted payment must then use that
+    journal, its mapped liquidity account (or the journal's outstanding account)
+    and the payable account of the bill it settles.
+    """
+    selected = (profile or os.environ.get(AP_BANK_PROFILE_ENV) or AP_BANK_DEFAULT_PROFILE).strip()
     mismatches = []
     observed = []
+    reasons = {}
     for row in rows:
         ref = row["ap_payment_id"]
         payment = _find_payment(env["account.payment"], company.id, [ref], payment_type="outbound")
         journal = payment.journal_id if payment else None
-        expected_journal = AP_BANK_SOURCE_JOURNALS.get(row.get("bank_source"))
-        account = journal.default_account_id.with_company(company) if journal and journal.default_account_id else None
-        actual = (journal.code if journal else None, account.code if account else None)
-        observed.append({"reference": ref, "journal_code": actual[0], "account_code": actual[1]})
-        if (not journal or not expected_journal or journal.company_id != company or journal.type != "bank"
-                or journal.code != expected_journal or not account
-                or account.account_type != AP_BANK_ACCOUNT_TYPE or not account.active):
+        try:
+            _, expected_journal, expected_account = resolve_ap_bank_binding(
+                row.get("bank_source"), selected
+            )
+        except PreflightContinuityError as exc:
             mismatches.append(ref)
-    return {"checked": len(rows), "mismatches": len(mismatches), "examples": mismatches[:5], "observed": observed}
+            reasons[ref] = str(exc)
+            observed.append({"reference": ref, "error": str(exc)})
+            continue
+
+        account = (
+            journal.default_account_id.with_company(company)
+            if journal and journal.default_account_id else None
+        )
+        journal_code = getattr(journal, "code", None)
+        account_code = getattr(account, "code", None)
+        account_type = getattr(account, "account_type", None)
+        outstanding = getattr(payment, "outstanding_account_id", None) if payment else None
+        outstanding_code = getattr(outstanding, "code", None)
+
+        liquidity_codes = set()
+        payable_codes = set()
+        for line in getattr(getattr(payment, "move_id", None), "line_ids", None) or []:
+            line_type = getattr(line, "account_type", None)
+            code = getattr(getattr(line, "account_id", None), "code", None)
+            if line_type == "liability_payable" and code:
+                payable_codes.add(code)
+            elif line_type in ("asset_cash", "asset_current") and code:
+                liquidity_codes.add(code)
+
+        bill_payable = _payment_bill_payable_codes(payment) if payment else set()
+        allowed_liquidity = {expected_account}
+        if outstanding_code:
+            allowed_liquidity.add(outstanding_code)
+
+        entry = {
+            "reference": ref,
+            "profile": selected,
+            "journal_code": journal_code,
+            "account_code": account_code,
+            "account_type": account_type,
+            "outstanding_account_code": outstanding_code,
+            "liquidity_accounts": sorted(liquidity_codes),
+            "payable_accounts": sorted(payable_codes),
+            "bill_payable_accounts": sorted(bill_payable),
+            "state": getattr(payment, "state", None) if payment else None,
+            "reconciled": getattr(payment, "is_reconciled", None) if payment else None,
+        }
+        observed.append(entry)
+
+        problem = None
+        if not payment:
+            problem = "payment not found"
+        elif (not journal or journal.company_id != company or journal.type != "bank"
+                or journal_code != expected_journal):
+            problem = f"expected journal {expected_journal} on company {company.id}"
+        elif account_code != expected_account:
+            problem = f"journal {expected_journal} is bound to {account_code!r}, expected {expected_account!r}"
+        elif account_type != AP_BANK_ACCOUNT_TYPE or not getattr(account, "active", True):
+            problem = f"account {account_code!r} is not an active {AP_BANK_ACCOUNT_TYPE} account"
+        elif not liquidity_codes or not liquidity_codes <= allowed_liquidity:
+            problem = f"posted liquidity accounts {sorted(liquidity_codes)} outside {sorted(allowed_liquidity)}"
+        elif not payable_codes:
+            problem = "posted payment has no payable line"
+        elif bill_payable and payable_codes != bill_payable:
+            problem = f"posted payable {sorted(payable_codes)} does not match bill {sorted(bill_payable)}"
+        elif getattr(payment, "state", None) != "paid":
+            problem = f"payment state is {getattr(payment, 'state', None)!r}, expected 'paid'"
+        elif getattr(payment, "is_reconciled", None) is False:
+            problem = "payment is not reconciled"
+
+        if problem:
+            mismatches.append(ref)
+            reasons[ref] = problem
+
+    return {
+        "profile": selected,
+        "checked": len(rows),
+        "mismatches": len(mismatches),
+        "examples": mismatches[:5],
+        "reasons": reasons,
+        "observed": observed,
+    }
 
 
-def audit_period_database(env: Any, oracle: PeriodPackOracle) -> Dict[str, Any]:
+def _ap_account_balances(lines):
+    """Pure helper: posted payable lines -> (GL balance, open residual) per code."""
+    gl = {}
+    residual = {}
+    for line in lines:
+        code = getattr(getattr(line, "account_id", None), "code", None)
+        if not code:
+            continue
+        gl[code] = gl.get(code, ZERO) + _dec(getattr(line, "credit", 0)) - _dec(getattr(line, "debit", 0))
+        residual[code] = residual.get(code, ZERO) + _dec(getattr(line, "amount_residual", 0))
+    return gl, residual
+
+
+def audit_period_ap_to_gl(env, company, cutoff, expected_accounts):
+    """Tie every expected payable account to its own GL balance at one cutoff."""
+    expected = {str(code) for code in expected_accounts}
+    lines = env["account.move.line"].sudo().search([
+        ("company_id", "=", company.id),
+        ("account_id.account_type", "=", "liability_payable"),
+        ("parent_state", "=", "posted"),
+        ("date", "<=", cutoff),
+    ])
+    gl, residual = _ap_account_balances(lines)
+    observed = {
+        code for code in set(gl) | set(residual)
+        if abs(gl.get(code, ZERO)) > CENT or abs(residual.get(code, ZERO)) > CENT
+    }
+    per_account = {}
+    mismatches = []
+    for code in sorted(observed | expected):
+        gl_balance = gl.get(code, ZERO)
+        open_residual = residual.get(code, ZERO)
+        entry = {
+            "code": code,
+            "gl_balance": str(gl_balance),
+            "open_residual": str(open_residual),
+            "match": abs(gl_balance - open_residual) <= Decimal("50.00"),
+        }
+        per_account[code] = entry
+        if code not in expected:
+            mismatches.append(f"unexpected payable account {code} carries a balance")
+        elif not entry["match"]:
+            mismatches.append(
+                f"payable account {code} GL {gl_balance} != open residual {open_residual}"
+            )
+    missing = sorted(code for code in expected - observed)
+    if missing:
+        mismatches.append(f"expected payable account(s) without balance: {missing}")
+    return {
+        "cutoff": str(cutoff),
+        "expected_accounts": sorted(expected),
+        "per_account": per_account,
+        "mismatches": mismatches,
+    }
+
+
+def _stock_scope(quants):
+    """Pure helper: split internal stock into auditable quantity/value scopes."""
+    names = ("all_internal", "lot_tracked", "lot_tracked_non_quarantine", "lotless", "quarantine")
+    scope = {
+        name: {"quants": 0, "quantity": ZERO, "reserved_quantity": ZERO, "valuation": ZERO}
+        for name in names
+    }
+    for q in quants:
+        quantity = _dec(getattr(q, "quantity", 0))
+        reserved = _dec(getattr(q, "reserved_quantity", 0))
+        product = getattr(q, "product_id", None)
+        value = quantity * _dec(getattr(product, "standard_price", 0))
+        lot = getattr(q, "lot_id", None)
+        quarantine = _is_quarantine(getattr(q, "location_id", None))
+        buckets = ["all_internal"]
+        if lot:
+            buckets.append("lot_tracked")
+            if not quarantine:
+                buckets.append("lot_tracked_non_quarantine")
+        else:
+            buckets.append("lotless")
+        if quarantine:
+            buckets.append("quarantine")
+        for name in buckets:
+            scope[name]["quants"] += 1
+            scope[name]["quantity"] += quantity
+            scope[name]["reserved_quantity"] += reserved
+            scope[name]["valuation"] += value
+    return {
+        name: {key: (str(value) if isinstance(value, Decimal) else value) for key, value in entry.items()}
+        for name, entry in scope.items()
+    }
+
+
+def audit_period_database(
+    env: Any, oracle: PeriodPackOracle, ap_bank_profile: Optional[str] = None
+) -> Dict[str, Any]:
     """Execute comprehensive mathematical and accounting audit against oracle."""
     if env is None:
         raise RuntimeError(
@@ -999,7 +1192,9 @@ def audit_period_database(env: Any, oracle: PeriodPackOracle) -> Dict[str, Any]:
         for name, result in (
             ("coretax_buyer_payloads", audit_period_buyer_payloads(inv_recs, oracle.reader.invoices)),
             ("rejection_source_trace", audit_period_rejections(env, company, oracle.reader)),
-            ("ap_bank_sources", audit_period_ap_bank_sources(env, company, oracle.reader.ap_payments)),
+            ("ap_bank_sources", audit_period_ap_bank_sources(
+                env, company, oracle.reader.ap_payments, ap_bank_profile
+            )),
         ):
             report["checks"][name] = result
             if result["mismatches"]:
@@ -1452,6 +1647,47 @@ def audit_period_database(env: Any, oracle: PeriodPackOracle) -> Dict[str, Any]:
                 f"Stock-to-GL mismatch: internal quants valuation={quant_valuation}, GL {stock_acc.code} balance={gl_stock_balance}"
             )
 
+        # 9a. Stock scope decomposition: all internal, lot-tracked, lot-less, quarantine.
+        stock_scope = _stock_scope(quants)
+        report["checks"]["stock_scope"] = stock_scope
+        lotless = stock_scope["lotless"]
+        if _dec(lotless["reserved_quantity"]) > ZERO:
+            report["violations"].append(
+                f"Lot-less stock is reserved: {lotless['reserved_quantity']} (quantity {lotless['quantity']})"
+            )
+        lotless_product_ids = sorted({
+            getattr(getattr(q, "product_id", None), "id", None)
+            for q in quants if not getattr(q, "lot_id", None)
+        } - {None})
+        if lotless_product_ids:
+            lotless_moves = env["stock.move.line"].sudo().search([
+                ("product_id", "in", lotless_product_ids),
+                ("lot_id", "=", False),
+                ("state", "=", "done"),
+            ])
+            lotless_move_count = len(lotless_moves)
+            lotless_move_qty = sum(_dec(getattr(line, "quantity", 0)) for line in lotless_moves)
+            report["checks"]["lotless_move_lines"] = {
+                "count": lotless_move_count,
+                "quantity": str(lotless_move_qty),
+                "products": len(lotless_product_ids),
+            }
+            if lotless_move_count:
+                report["violations"].append(
+                    f"Lot-less stock appears in done stock move lines: {lotless_move_count} lines, "
+                    f"quantity {lotless_move_qty}"
+                )
+        report["checks"]["closing_stock_valuation_lot_tracked"] = {
+            "expected": str(oracle.expected_closing_valuation),
+            "actual": stock_scope["lot_tracked_non_quarantine"]["valuation"],
+        }
+        lot_tracked_valuation = _dec(stock_scope["lot_tracked_non_quarantine"]["valuation"])
+        if abs(lot_tracked_valuation - oracle.expected_closing_valuation) > Decimal("100.00"):
+            report["violations"].append(
+                f"Lot-tracked physical valuation mismatch: expected {oracle.expected_closing_valuation}, "
+                f"found {lot_tracked_valuation}"
+            )
+
         # 9b. Closing Inventory Valuation, SKU Quantities, Lot Breakdown, and Quarantine Audit
         if not oracle.expected_sku_physical_pcs:
             report["violations"].append("Closing state missing stock expectations (expected_sku_physical_pcs is empty)")
@@ -1650,39 +1886,24 @@ def audit_period_database(env: Any, oracle: PeriodPackOracle) -> Dict[str, Any]:
             report["checks"]["ar_source_invoice_residuals"] = source_check
             report["violations"].extend(source_violations)
 
-    # 11. AP-to-GL Audit (Account 211000 vs Open Bills Residual)
-    ap_acc = _resolve_audit_account("211000")
-    if not ap_acc:
-        report["violations"].append("Mandatory GL account '211000' (Utang Usaha) not found in database")
+    # 11. AP-to-GL Audit, per payable account at the same cutoff
+    ap_profile = (ap_bank_profile or os.environ.get(AP_BANK_PROFILE_ENV) or AP_BANK_DEFAULT_PROFILE).strip()
+    expected_payable = AP_PAYABLE_ACCOUNTS.get(ap_profile)
+    if not expected_payable:
+        report["violations"].append(
+            f"Unknown AP payable profile {ap_profile!r}; known: {sorted(AP_PAYABLE_ACCOUNTS)}"
+        )
     else:
-        aml_ap = AccountMoveLine.search(
-            [
-                ("company_id", "=", company.id),
-                ("account_id", "=", ap_acc.id),
-                ("parent_state", "=", "posted"),
-                ("date", "<=", oracle.manifest.pack_end),
-            ]
-        )
-        gl_ap_balance = sum(_dec(getattr(line, "credit", 0)) - _dec(getattr(line, "debit", 0)) for line in aml_ap)
-        open_bills = AccountMove.search(
-            [
-                ("company_id", "=", company.id),
-                ("move_type", "=", "in_invoice"),
-                ("state", "=", "posted"),
-                ("payment_state", "in", ["not_paid", "partial"]),
-                ("date", "<=", oracle.manifest.pack_end),
-            ]
-        )
-        open_bill_residual = sum(_dec(getattr(b, "amount_residual", 0)) for b in open_bills)
+        ap_report = audit_period_ap_to_gl(env, company, oracle.manifest.pack_end, expected_payable)
+        report["checks"]["ap_to_gl_by_account"] = ap_report
+        report["violations"].extend(ap_report["mismatches"])
+        primary = expected_payable[0]
+        primary_entry = ap_report["per_account"].get(primary, {})
         report["checks"]["ap_to_gl"] = {
-            "account_code": ap_acc.code,
-            "gl_ap_balance": str(gl_ap_balance),
-            "open_bill_residual": str(open_bill_residual),
+            "account_code": primary,
+            "gl_ap_balance": primary_entry.get("gl_balance", "0"),
+            "open_bill_residual": primary_entry.get("open_residual", "0"),
         }
-        if abs(gl_ap_balance - open_bill_residual) > Decimal("50.00"):
-            report["violations"].append(
-                f"AP-to-GL mismatch: open bill residual={open_bill_residual}, GL {ap_acc.code} balance={gl_ap_balance}"
-            )
 
     if report["violations"]:
         report["status"] = "FAIL"
@@ -2546,9 +2767,14 @@ def run_full_disposable_period_verification(
     scenario: str = "all",
     expected_digest: Optional[str] = None,
     env_b: Optional[Any] = None,
+    ap_bank_profile: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Execute complete Scenario A, Scenario B, Oracle audit, and Fault-Injection verification."""
     assert_disposable_database(env)
+    if ap_bank_profile:
+        # Nested loaders/probes resolve the profile from the environment so the
+        # explicit target selection also governs replay and fault-injection runs.
+        os.environ[AP_BANK_PROFILE_ENV] = ap_bank_profile
 
     oracle = PeriodPackOracle(pack_dir)
     report = {
@@ -2617,7 +2843,7 @@ def run_full_disposable_period_verification(
 
     # 3. Comprehensive Oracle Audit
     if scenario in ("all", "A"):
-        report["audit"] = audit_period_database(env, oracle)
+        report["audit"] = audit_period_database(env, oracle, ap_bank_profile)
         if report["audit"]["status"] == "PASS" and oracle.manifest.period == "2026-08":
             report["ar_wrong_invoice_probe"] = probe_ar_wrong_invoice_allocation(env, oracle)
 

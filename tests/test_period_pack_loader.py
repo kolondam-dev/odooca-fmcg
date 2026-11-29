@@ -17,20 +17,27 @@ import unittest
 from unittest import mock
 
 from scripts.ops.load_period_pack import (
+    AP_BANK_PROFILE_ENV,
+    AP_PAYABLE_ACCOUNTS,
     GenericPeriodPackLoader,
     ManifestVerificationError,
     PeriodPackManifest,
     PreflightContinuityError,
     StateInconsistencyError,
+    resolve_ap_bank_binding,
 )
 from scripts.ops.verify_disposable_period_pack import (
     PeriodPackOracle,
+    _ap_account_balances,
     _ar_cutoff_tieout,
     _check_ar_accounts,
     _check_ar_invoice_residuals,
     _source_ar_residuals,
+    _stock_scope,
     assert_disposable_database,
     assert_disposable_database_name,
+    audit_period_ap_bank_sources,
+    audit_period_ap_to_gl,
     audit_period_database,
     run_period_pack_fault_injection_probes,
 )
@@ -403,7 +410,24 @@ class TestGenericPeriodPackLoaderOffline(unittest.TestCase):
             loader.evaluate_dry_run()
         self.assertIn("Drift detected on existing SO-202608-0001", str(ctx.exception))
 
-    def test_ap_bank_resolution_validates_journal_liquidity_account(self):
+    def test_ap_bank_binding_is_explicit_per_target(self):
+        source = "Bank Mandiri Rekening Operasional"
+        self.assertEqual(
+            resolve_ap_bank_binding(source, "canonical"), ("canonical", "BNK1", "101401")
+        )
+        self.assertEqual(
+            resolve_ap_bank_binding(source, "pilot"), ("pilot", "BNK1", "11120001")
+        )
+        with mock.patch.dict(os.environ, {AP_BANK_PROFILE_ENV: "pilot"}):
+            self.assertEqual(resolve_ap_bank_binding(source)[2], "11120001")
+        with self.assertRaisesRegex(PreflightContinuityError, "no binding for profile"):
+            resolve_ap_bank_binding(source, "demo")
+        with self.assertRaisesRegex(PreflightContinuityError, "unmapped bank source"):
+            resolve_ap_bank_binding("Bank Lain", "pilot")
+        self.assertEqual(AP_PAYABLE_ACCOUNTS["pilot"], ("211000", "21100010"))
+        self.assertEqual(AP_PAYABLE_ACCOUNTS["canonical"], ("211000",))
+
+    def test_ap_bank_resolution_requires_exact_mapped_account(self):
         row = {"ap_payment_id": "PAY-TEST", "bank_source": "Bank Mandiri Rekening Operasional"}
         account = MockRecord(
             id=8, code="11120001", account_type="asset_cash", active=True, company_ids=[1],
@@ -411,13 +435,35 @@ class TestGenericPeriodPackLoaderOffline(unittest.TestCase):
         bank = MockRecord(
             id=1, company_id=1, type="bank", code="BNK1", default_account_id=account,
         )
-        loader = GenericPeriodPackLoader(env=MockEnv({"account.journal": MockModel(records=[bank])}),
-                                         pack_dir=AUG_PACK_DIR, dry_run=False)
+        loader = GenericPeriodPackLoader(
+            env=MockEnv({"account.journal": MockModel(records=[bank])}),
+            pack_dir=AUG_PACK_DIR, dry_run=False, ap_bank_profile="pilot",
+        )
         loader.company = MockRecord(id=1)
         self.assertIs(loader._resolve_ap_bank_journal(row), bank)
-        self.assertEqual(loader.ap_bank_evidence["account_code"], "11120001")
+        self.assertEqual(loader.ap_bank_evidence, {
+            "profile": "pilot", "journal": "BNK1",
+            "account_code": "11120001", "account_type": "asset_cash",
+        })
         with self.assertRaisesRegex(PreflightContinuityError, "unmapped bank source"):
             loader._resolve_ap_bank_journal({**row, "bank_source": ""})
+
+        # Same chart, wrong profile: the canonical binding must not accept 11120001.
+        loader.ap_bank_profile = "canonical"
+        with self.assertRaisesRegex(PreflightContinuityError, "expects '101401'"):
+            loader._resolve_ap_bank_journal(row)
+        loader.ap_bank_profile = "pilot"
+
+        # Control: another active asset_cash account of the same company must fail.
+        wrong_cash = MockRecord(
+            id=9, code="11110001", account_type="asset_cash", active=True, company_ids=[1],
+        )
+        loader.env = MockEnv({"account.journal": MockModel(records=[MockRecord(
+            id=2, company_id=1, type="bank", code="BNK1", default_account_id=wrong_cash,
+        )])})
+        with self.assertRaisesRegex(PreflightContinuityError, "expects '11120001'"):
+            loader._resolve_ap_bank_journal(row)
+
         duplicate = MockRecord(id=2, company_id=1, type="bank", code="BNK1", default_account_id=account)
         for candidates in ([], [bank, duplicate]):
             loader.env = MockEnv({"account.journal": MockModel(records=candidates)})
@@ -426,7 +472,7 @@ class TestGenericPeriodPackLoaderOffline(unittest.TestCase):
 
         invalid_accounts = [
             (None, "no default liquidity account"),
-            (MockRecord(id=9, code="11120004", account_type="asset_current", active=True,
+            (MockRecord(id=9, code="11120001", account_type="asset_current", active=True,
                         company_ids=[1]), "not a bank/cash"),
             (MockRecord(id=10, code="11120001", account_type="asset_cash", active=False,
                         company_ids=[1]), "archived"),
@@ -687,7 +733,10 @@ class TestPeriodPackDisposableRuntimeVerification(unittest.TestCase):
             "account.account": MockModel(auto_match=True),
         }
         env = MockEnv(mock_models)
-        loader = GenericPeriodPackLoader(env=env, pack_dir=AUG_PACK_DIR, dry_run=False, strict=True, company_id=1)
+        loader = GenericPeriodPackLoader(
+            env=env, pack_dir=AUG_PACK_DIR, dry_run=False, strict=True, company_id=1,
+            ap_bank_profile="pilot",
+        )
         loader.company = mock_company
         with self.assertRaises(StateInconsistencyError) as ctx:
             loader._apply_ap_payments()
@@ -808,7 +857,10 @@ class TestPeriodPackDisposableRuntimeVerification(unittest.TestCase):
             "account.payment": MockModel(),
         }
         env = MockEnv(mock_models)
-        loader = GenericPeriodPackLoader(env=env, pack_dir=AUG_PACK_DIR, dry_run=False, strict=True, company_id=1)
+        loader = GenericPeriodPackLoader(
+            env=env, pack_dir=AUG_PACK_DIR, dry_run=False, strict=True, company_id=1,
+            ap_bank_profile="pilot",
+        )
         loader.company = mock_company
         with self.assertRaises(PreflightContinuityError) as ctx:
             loader._apply_ap_payments()
@@ -851,7 +903,10 @@ class TestPeriodPackDisposableRuntimeVerification(unittest.TestCase):
             "account.payment": MockModel(),
         }
         env = MockEnv(mock_models)
-        loader = GenericPeriodPackLoader(env=env, pack_dir=AUG_PACK_DIR, dry_run=False, strict=True, company_id=1)
+        loader = GenericPeriodPackLoader(
+            env=env, pack_dir=AUG_PACK_DIR, dry_run=False, strict=True, company_id=1,
+            ap_bank_profile="pilot",
+        )
         loader.company = mock_company
         with self.assertRaises(StateInconsistencyError) as ctx:
             loader._apply_ap_payments()
@@ -3254,3 +3309,138 @@ class TestHistoricalCommercialOracle(unittest.TestCase):
         swapped = [first[:4] + (Decimal(2),) + first[5:], second[:4] + (Decimal(8),) + second[5:]]
         self.assertTrue(all(commercial_line_differences(source, swapped)))
         self.assertTrue(all(commercial_line_differences(source, [first[:-1] + (True,), second])))
+
+
+class _SearchStub:
+    """Minimal sudo-able model returning a fixed line list."""
+
+    def __init__(self, records):
+        self.records = list(records)
+
+    def sudo(self):
+        return self
+
+    def search(self, domain, limit=None):
+        return list(self.records)
+
+
+class TestAuditPayableAndStockScopes(unittest.TestCase):
+    """AP binding/payable audits and stock-scope decomposition used by F4."""
+
+    def _payment_env(self, account_code="11120001"):
+        company = MockRecord(id=1)
+        account = MockRecord(
+            id=8, code=account_code, account_type="asset_cash", active=True, company_ids=[1],
+        )
+        journal = MockRecord(
+            id=6, company_id=company, type="bank", code="BNK1", default_account_id=account,
+        )
+        outstanding = MockRecord(id=118, code="11120004")
+        payable = MockRecord(id=20, code="21100010", account_type="liability_payable")
+        bill = MockRecord(
+            id=301, line_ids=[MockRecord(account_type="liability_payable", account_id=payable)],
+        )
+        move = MockRecord(line_ids=[
+            MockRecord(account_type="asset_cash", account_id=account),
+            MockRecord(account_type="liability_payable", account_id=payable),
+        ])
+        payment = MockRecord(
+            id=401, memo="PAY-AP-05", company_id=1, payment_type="outbound",
+            journal_id=journal, outstanding_account_id=outstanding, move_id=move,
+            reconciled_bill_ids=[bill], state="paid", is_reconciled=True,
+        )
+        env = MockEnv({"account.payment": MockModel(records=[payment])})
+        rows = [{"ap_payment_id": "PAY-AP-05",
+                 "bank_source": "Bank Mandiri Rekening Operasional"}]
+        return env, company, rows
+
+    def test_ap_bank_source_audit_reads_posted_binding(self):
+        env, company, rows = self._payment_env()
+        report = audit_period_ap_bank_sources(env, company, rows, "pilot")
+        self.assertEqual(report["mismatches"], 0, report["reasons"])
+        observed = report["observed"][0]
+        self.assertEqual(observed["journal_code"], "BNK1")
+        self.assertEqual(observed["account_code"], "11120001")
+        self.assertEqual(observed["payable_accounts"], ["21100010"])
+        self.assertEqual(observed["bill_payable_accounts"], ["21100010"])
+        self.assertEqual(observed["state"], "paid")
+
+        canonical = audit_period_ap_bank_sources(env, company, rows, "canonical")
+        self.assertEqual(canonical["mismatches"], 1)
+        self.assertIn("expected '101401'", canonical["reasons"]["PAY-AP-05"])
+
+    def test_ap_bank_source_audit_rejects_wrong_same_type_account(self):
+        env, company, rows = self._payment_env(account_code="11110001")
+        report = audit_period_ap_bank_sources(env, company, rows, "pilot")
+        self.assertEqual(report["mismatches"], 1)
+        self.assertIn("expected '11120001'", report["reasons"]["PAY-AP-05"])
+
+    def test_ap_bank_source_audit_rejects_payable_mismatch(self):
+        env, company, rows = self._payment_env()
+        payment = env["account.payment"]._records[0]
+        payment.reconciled_bill_ids = [MockRecord(
+            id=302, line_ids=[MockRecord(
+                account_type="liability_payable",
+                account_id=MockRecord(id=21, code="211000"),
+            )],
+        )]
+        report = audit_period_ap_bank_sources(env, company, rows, "pilot")
+        self.assertEqual(report["mismatches"], 1)
+        self.assertIn("does not match bill", report["reasons"]["PAY-AP-05"])
+
+    def test_ap_to_gl_audits_each_payable_account_at_one_cutoff(self):
+        company = MockRecord(id=1)
+        lines = [
+            MockRecord(account_id=MockRecord(code="211000"), credit=7271787600,
+                       debit=0, amount_residual=7271787600),
+            MockRecord(account_id=MockRecord(code="21100010"), credit=394350000,
+                       debit=0, amount_residual=394350000),
+        ]
+        gl, residual = _ap_account_balances(lines)
+        self.assertEqual(gl, {"211000": Decimal("7271787600"),
+                              "21100010": Decimal("394350000")})
+        self.assertEqual(residual, gl)
+
+        env = {"account.move.line": _SearchStub(lines)}
+        report = audit_period_ap_to_gl(
+            env, company, "2026-08-31", ("211000", "21100010")
+        )
+        self.assertEqual(report["mismatches"], [], report["per_account"])
+        self.assertEqual(report["per_account"]["21100010"]["gl_balance"], "394350000.00")
+        self.assertTrue(report["per_account"]["21100010"]["match"])
+
+        unexpected = audit_period_ap_to_gl(env, company, "2026-08-31", ("211000",))
+        self.assertTrue(any("unexpected payable account 21100010" in item
+                            for item in unexpected["mismatches"]))
+
+        mismatch_env = {"account.move.line": _SearchStub([
+            MockRecord(account_id=MockRecord(code="211000"), credit=100,
+                       debit=0, amount_residual=40),
+        ])}
+        mismatch = audit_period_ap_to_gl(mismatch_env, company, "2026-08-31", ("211000",))
+        self.assertTrue(any("payable account 211000 GL" in item and "open residual" in item
+                            for item in mismatch["mismatches"]))
+
+    def test_stock_scope_separates_quarantine_and_lotless_stock(self):
+        product = MockRecord(id=1, standard_price=100.0)
+        stock = MockRecord(id=10, usage="internal", name="Stock")
+        quarantine = MockRecord(id=11, usage="internal", name="Karantina")
+        quants = [
+            MockRecord(quantity=10.0, reserved_quantity=0.0, product_id=product,
+                       location_id=stock, lot_id=MockRecord(id=1)),
+            MockRecord(quantity=2.0, reserved_quantity=0.0, product_id=product,
+                       location_id=quarantine, lot_id=MockRecord(id=2)),
+            MockRecord(quantity=5.0, reserved_quantity=0.0, product_id=product,
+                       location_id=stock, lot_id=None),
+        ]
+        scope = _stock_scope(quants)
+        self.assertEqual(scope["all_internal"]["quantity"], "17.00")
+        self.assertEqual(scope["all_internal"]["valuation"], "1700.0000")
+        self.assertEqual(scope["lot_tracked"]["quantity"], "12.00")
+        self.assertEqual(scope["lot_tracked"]["valuation"], "1200.0000")
+        self.assertEqual(scope["lot_tracked_non_quarantine"]["quantity"], "10.00")
+        self.assertEqual(scope["lot_tracked_non_quarantine"]["valuation"], "1000.0000")
+        self.assertEqual(scope["quarantine"]["quantity"], "2.00")
+        self.assertEqual(scope["quarantine"]["valuation"], "200.0000")
+        self.assertEqual(scope["lotless"]["quantity"], "5.00")
+        self.assertEqual(scope["lotless"]["valuation"], "500.0000")

@@ -1,3 +1,13 @@
+## 2026-11-29T14:16:15+07:00 - Codex - PR213 kandidat: binding bank eksplisit, audit payable per akun, HOLD
+
+**Keputusan owner [F]:** Bank AP memakai pemetaan eksplisit per target (canonical `BNK1 -> 101401`, pilot `BNK1 -> 11120001`), bukan tebakan tipe `asset_cash`. 15.000 karton tanpa lot tetap temuan baseline terbuka. 30 bill Juli tetap di `21100010` dan audit GL/residual dilakukan per akun pada cutoff yang sama. `73423400` ditahan sebagai kesimpulan costing dan dicocokkan ke karantina.
+**Kandidat [F]:** `AP_BANK_SOURCE_BINDINGS` + `resolve_ap_bank_binding()` (profil via argumen/`FMCG_AP_BANK_PROFILE`, default `canonical`, gagal-closed), `AP_PAYABLE_ACCOUNTS` (`canonical` `211000`; `pilot` `211000`+`21100010`), audit posting `PAY-AP-05` dari ORM, audit AP-to-GL per akun, dan dekomposisi `stock_scope` (semua internal, ber-lot, ber-lot non-karantina, tanpa lot, karantina). `ruff` PASS, 101 tes + 9 subtests PASS, manifests PASS.
+**Provenance 15.000 karton [F]:** 150 quant tepat 100 karton/SKU di `WH/Stock`, reserved 0, `inventory_quantity` 0, dibuat `2026-10-30 12:25:56` oleh OdooBot; nol `stock_move_line` tanpa lot, jadi tidak dipakai reservasi/delivery pack; identik di dua DB pilot lain dan nol di `fmcg_staging_pr200`. Nilai: lot pack fisik `11924321400`, karantina `73423400`, seluruh internal ber-lot `11997744800`, lapisan tanpa lot `3678580000`, seluruh internal `15676324800`.
+**Payable [F]:** `21100010` GL = residual = `394350000`; `211000` GL = residual = `7271787600`; `PAY-AP-05` posting `BNK1`/`11120001`/outstanding `11120004`/payable `21100010`, state `paid`.
+**Dampak test TAMBAH [F]:** Unit test mencakup canonical vs pilot, profil/label tak dikenal gagal-closed, kontrol rekening salah bertipe sama `11110001`, audit posting AP bank, AP-to-GL per akun dengan counterexample, dan pemisahan stock scope. F4 pada SHA kandidat menjadi gate berikutnya; hasilnya dicatat setelah dispatch.
+**Batas [BU]:** Apply ter-commit, chart live, deploy, dan Juli tetap HOLD; menunggu otorisasi SHA kandidat serta keputusan Finance/owner. Rincian: `docs/reviews/PR213_REHEARSAL_PREFLIGHT_20261129.md`.
+**Signature:** task managed by codex at 2026-11-29T14:16:15+07:00
+
 ## 2026-11-29T09:58:54+07:00 - Codex - PR213 apply resmi gagal-closed di guard AP; HOLD
 
 **Bukti [F]:** Apply resmi SHA `67732152` pada `pr213_restore_probe_20261129` berhenti di `PreflightContinuityError` (jurnal `BNK1` diharapkan ke akun `101401`); `APPLY_ROLLBACK=YES`, nol commit. Di semua DB pilot `BNK1` memakai `11120001` dan `101401` tidak ada; guard `101401` berasal dari `c49cbb28` dan hanya diuji dengan mock. Readback pasca-rollback: digest `6ff331e1...`, 127 akun, 0 `PAY-AP-05`, bill Unilever `not_paid` `2899971200.00`.
