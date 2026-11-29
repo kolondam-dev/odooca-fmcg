@@ -1054,7 +1054,7 @@ class TestCollectionReceipt(TransactionCase):
         with self.assertRaises(UserError):  # sudah diverifikasi
             receipt.with_user(finance).verify_transfer("MUT-4", receipt.amount_total)
         other, other_move, other_sheet = self._transfer_receipt(ref="TRF-200")
-        with self.assertRaises(UserError):  # mutasi yang sama (beda huruf) dipakai penerimaan lain
+        with mute_logger("odoo.sql_db"), self.assertRaises(UserError):  # mutasi sama (beda huruf) dipakai lain
             other.with_user(finance).verify_transfer("mut-3", other.amount_total)
         self.assertEqual(other.state, "posted")
 
