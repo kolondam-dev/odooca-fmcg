@@ -1,3 +1,7 @@
+## 2026-11-29 — [BU] BE-20e 2/n PR #214: keputusan tanggal jurnal (claude-dev)
+
+- [BU] Pemilik menetapkan: kas custody terlambat dijurnal pada hari uang diterima (WITA dari `occurred_at`); periode terkunci ditolak, tanpa tanggal pengganti. Kode tidak berubah. K38 diperbarui. Konfirmasi tertulis Finance tetap diminta Supervisor. `collection_v2` tetap OFF.
+
 ## 2026-11-29 — [BU] BE-20e 2/n PR #214: sinkron main 6773215 (claude-dev)
 
 - [F] GitHub menandai #214 "dirty" setelah #213 merge (konflik hanya `docs/HANDOFF.md`); rebase di atas `6773215`, kedua entri dipertahankan, planner `unknown` kosong. CI diulang pada HEAD baru. Menunggu konfirmasi Finance atas aturan tanggal posting kas custody terlambat [BU]. `collection_v2` tetap OFF.
