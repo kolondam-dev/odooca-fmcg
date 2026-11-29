@@ -53,7 +53,7 @@ backend_start() {
     backend_odoo=$(docker create --pull never --name "$run-odoo" --label "$label" --network "$backend_network" \
         --publish 127.0.0.1::8069 --tmpfs /var/lib/odoo --tmpfs /mnt/extra-addons \
         -e FMCG_STAGING_DATABASE -e FMCG_STAGING_DISPOSABLE -e DEV02A_DB_PASSWORD \
-        -e FMCG_STAGING_PASSWORD_1 -e FMCG_STAGING_PASSWORD_2 -e DEV02B_IDLE_SECONDS \
+        -e FMCG_STAGING_PASSWORD_1 -e FMCG_STAGING_PASSWORD_2 -e DEV02B_IDLE_SECONDS -e DEV03A_FIXTURE_DATE \
         --entrypoint bash "$odoo_image" /tmp/android/tools/dev02a_odoo.sh)
     git archive "$head" addons android/tools/dev02a_odoo.sh scripts/ops/provision_mobile_staging.py \
         scripts/ops/verify_mobile_dev02a_receipt.py | docker cp - "$backend_odoo:/tmp"
