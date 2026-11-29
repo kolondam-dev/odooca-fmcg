@@ -1,3 +1,10 @@
+## 2026-11-29 — DEV-03A · Tindak lanjut PR #217 (Codex-Mobile Native)
+
+- [F] Base gate yang dikunci Lead `6773215`, head integrasi awal `493ba44`, arahan `1ca9592`. Kandidat Dev `cabfd94` memuat perbaikan tanggal fixture `b5d80f2` dan dua job recovery B09 opt-in. Required `android-gate` tetap terpisah.
+- [F] Kontrol Minggu WITA dengan Odoo disposable menghasilkan HTTP 422 `sunday_closed` setelah login, bootstrap, snapshot dan scope lulus. Kontrol Senin dengan tanggal bisnis fixture melewati penolakan tersebut dan memulihkan receipt dari satu ledger dan satu order. Rerun host pada `cabfd94` juga lulus dengan receipt `accepted` untuk `S00001`, satu ledger dan satu order, dan cleanup dengan nol resource Docker.
+- [F] Gate statis dan Gradle lulus pada `cabfd94`, termasuk 43 tes kontrak, lint, build APK debug dan instrumentation, serta OpenAPI. Planner memilih **full regression 11 suite** karena workflow dan kontrol CI berubah. Dampak test **TAMBAH**.
+- [BU] Kedua mode API 35 berhenti pada preflight KVM di Cloud. Masing-masing perlu satu job ber-KVM dan satu fixture/UUID sendiri. Lead perlu mengulang probe HTTP, verifikasi force-stop/reboot dan CI wajib pada SHA integrasi. PR #217 tetap DRAFT/HOLD. DEV-03B mengikuti checkpoint terpisah. [Bukti per skenario, checksum dan dispatch](android/DEV03A_OUTBOX.md).
+
 ## 2026-11-28 — DEV-03A · Checkpoint outbox dan lost receipt (Codex-Mobile Native)
 
 - [F] Arahan `4646eec`, basis main selepas refresh `5b216da`, sumber teruji `653c312`. Probe HTTPS B09 sengaja memutus respons setelah server memproses command. Retry memakai UUID dan byte identik serta memulihkan receipt `accepted` untuk `S00001`. Audit pasca-putus dan pasca-replay cocok dengan satu ledger dan satu order. Cleanup mengonfirmasi nol resource Docker.

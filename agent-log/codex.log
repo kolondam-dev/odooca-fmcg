@@ -988,3 +988,9 @@
 [2026-11-29T08:11:14+07:00] [INFO] DEV-03A eksplisitkan hari bisnis fixture lost receipt
 - Diagnostik aman untuk login, bootstrap, snapshot, scope serta status command.
 - Task managed by codex agent at 2026-11-29T08:11:14+07:00
+
+[2026-11-29T08:18:45+07:00] [INFO] DEV-03A PR #217: bukti host dan job recovery emulator
+- Base 6773215, integrasi awal 493ba44, sumber cabfd94.
+- Kontrol Minggu HTTP 422. Lost receipt host pada kandidat PASS dan cleanup nol resource Docker.
+- Gate statis dan Gradle PASS. Full regression 11 suite. Force-stop dan reboot [BU] tanpa KVM.
+- Task managed by codex agent at 2026-11-29T08:18:45+07:00
