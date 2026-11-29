@@ -4,6 +4,12 @@
 - [F] **Bottom Sheet Overlays (`07, 13, 14, 16, 32, 33`)**: Terhubung via `open-overlay` (`360 ms` slide up, `addBackgroundOverlay: true`, `closeWhenClickOutside: true`).
 - [BU] Langkah selanjutnya: buka **`Odooca · Screens B`** (`aktif`) untuk verifikasi & perluasan flow end-to-end hingga mencakup seluruh **Layar 34–75** (termasuk `63–75`).
 
+## 2026-11-29 — [F] Desain Penpot: evaluasi claude2 & sapuan final File 2 Screens B tuntas (antigravity)
+
+- [F] **File 2 (`Odooca · Screens B`) tuntas 100%**: 42/42 artboard, 12/12 flow (42/42 layar terjangkau), `misplacedCount: 0`, `trailingSpaceCount: 0`, `Scrim 37–40` `shapeOpacity: 0.52`.
+- [F] **`StockQuantityBadge` File 2**: 8 instance **3-tier** diperlebar ke **`128 × 18 px`**, 6 instance **2-tier** dipertahankan **`96 × 18 px`** (angka Karton/Pack/Eceran tampil utuh di dalam `Title` `230 px`).
+- [BU] **Daftar tunggal untuk 1× kunjungan ke File 1 (`Odooca-FMCG Field Apps`)**: (1) setel master `StockQuantityBadge` `2-Tier 96×18` & `3-Tier 128×18`, (2) tukar label varian `ListItem` (`None` ↔ `Pill`), (3) opsional: cek lebar baris *"Order terkonfirmasi"* di Layar 21.
+
 ## 2026-11-28 — [F] Desain Penpot: 24 Prototype Flows End-to-End tuntas lintas 2 file (75 layar) (antigravity)
 
 - [F] **`Odooca · Screens B` (`04 · Screens B`)**: Selesai dirangkai menjadi **12 Prototype Flows** berbahasa Indonesia mencakup seluruh **Layar 34–75** (`Display & Stok`, `Order POS + Overlays`, `Pengajuan`, `HRIS & Utilities`, `Serah Terima & Cabang POD`, `Penagihan`, `Credit Block & Approval 63–68`, `NOO 69–70`, `Resolusi Offline 71–72`, `Kuitansi & Audit Kriptografi 73–75`).
