@@ -257,6 +257,14 @@ Rerun host pada `493ba44` tanggal 29 November 2026 WITA gagal dengan `DEV-03A fi
 - **Design:** Lanjutkan DES-02/D01 dan tinjau state antrean/receipt. Checkpoint ini berfokus pada perilaku outbox dan recovery.
 - **Lead:** Tinjau [bukti runtime API 35](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46237065010) per skenario dan [full regression kandidat](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46237068189). Reboot lulus pada percobaan pertama. Force-stop diulang setelah build gagal sebelum emulator dijalankan. Status final mengikuti checks dan artefak pada PR. PR tetap draft/HOLD sampai bukti lengkap dan re-review.
 
+### Hasil gate DEV-03A — kandidat `1a248cc`
+
+Force-stop API 35 lulus pada percobaan kedua dan reboot lulus pada percobaan pertama. Kedua skenario memakai fixture dan UUID independen. XML first/recover, audit Odoo dan cleanup tersedia di [run Android](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46237065010).
+
+- **Lead:** [Full regression exact SHA](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46237068189) gagal di PWA Browser (18 gagal, 278 lulus). Full Dataset, Upgrade dan gate Android lulus. CI PWA otomatis juga gagal. Diff kandidat dari basis main tidak mengubah PWA. Cocokkan hasil dengan baseline dan koordinasikan diagnosis dengan track PWA. [Full regression main terbaru](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46252118723) masih berjalan saat diperiksa. PR #217 tetap draft/HOLD.
+- **Dev:** Bukti recovery API 35 tersedia. Tunggu temuan khusus Android sebelum mengubah DEV-03A. DEV-03B tetap checkpoint tersendiri.
+- **Design:** Lanjutkan DES-02/D01 dan peninjauan state antrean/receipt sesuai handoff.
+
 ## Penugasan yang dilanjutkan
 
 | Tim | Dependensi dan ruang lingkup | Acceptance checkpoint |
