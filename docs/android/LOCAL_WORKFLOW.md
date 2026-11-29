@@ -237,6 +237,14 @@ Mulai [DEV-03A](DEV_SPEC.md) pada branch Dev dengan main `cbb3e780ced248b64a5af3
 - **Design:** Lanjutkan DES-02/D01 dan tinjau state antrean/receipt untuk slice visual. DEV-03A bisa berjalan paralel; temuan status bar tetap dilacak di jalur visual.
 - **Lead:** Review checkpoint dan bukti exact SHA sebelum integrasi. Redmi 4X tetap sebelum full deploy, stale fix fisik di DEV-04A, expiry alami/idle TTL di B01.
 
+### Integrasi DEV-03A — PR #217
+
+[Draft PR #217](https://github.com/kolondam-dev/odooca-fmcg/pull/217) mengintegrasikan Dev `5ee0bf7` dengan main `6773215` pada `493ba44`. Gate statis lulus dan planner memilih Android. **Dampak test TAMBAH** untuk serialisasi worker, lost receipt serta recovery.
+
+- **Dev:** Sediakan job opt-in ber-KVM yang merangkai prosedur DEV-03A dengan provisioning B09. Jalankan force-stop dan reboot secara independen dengan fixture/UUID baru. Buktikan command sudah masuk ledger sebelum retry, row dan payload bertahan setelah restart, receipt cocok dan tidak ada efek ganda. Simpan XML fresh untuk fase first/recover, audit tersanitasi, SHA/hash APK dan cleanup. Pertahankan gate wajib.
+- **Lead:** Ulang probe HTTP pada SHA integrasi dan jalankan job setelah checkpoint tersedia. Room file-backed membuktikan pemulihan SENDING; bukti runtime QUEUED setelah lost receipt dicatat terpisah. PR tetap draft/HOLD.
+- **Design:** Lanjutkan DES-02/D01. DEV-03B tetap checkpoint tersendiri.
+
 ## Penugasan yang dilanjutkan
 
 | Tim | Dependensi dan ruang lingkup | Acceptance checkpoint |
