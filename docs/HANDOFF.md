@@ -1,3 +1,7 @@
+## 2026-11-29 — [A] PR #220: sinkron main 96e79ac (claude-dev)
+
+- [F] Rebase di atas `96e79ac` (konflik hanya `docs/HANDOFF.md`, kedua sisi dipertahankan); planner `unknown` kosong. CI diulang pada SHA hasil sinkronisasi. Tanpa perubahan kode produksi. `collection_v2` tetap OFF.
+
 ## 2026-11-29T17:46:40+07:00 — PR #218: monitoring lintas mata uang (Codex)
 
 - [F] Jumlah baris SO terkonfirmasi pada ringkasan sama dengan detail. Jumlah baris dan klaim meliputi semua mata uang. Nominal diskon, potensi klaim, dan penyelesaian diberi label mata uang program. Detail menyediakan filter Mata Uang.
