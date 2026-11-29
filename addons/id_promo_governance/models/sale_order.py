@@ -56,20 +56,31 @@ class SaleOrderLine(models.Model):
         index=True,
         help="Program promosi terdaftar yang diterapkan pada baris penjualan ini",
     )
+    promo_reporting_program_id = fields.Many2one(
+        "loyalty.program", compute="_compute_promo_reporting_program", store=True, index=True,
+        string="Applied Promotion",
+    )
+    promo_reporting_date = fields.Datetime(related="order_id.date_order", store=True)
+
+    @api.depends("promo_program_id", "reward_id.program_id")
+    def _compute_promo_reporting_program(self):
+        for line in self:
+            line.promo_reporting_program_id = line.promo_program_id or line.reward_id.program_id
+
     promo_mou_number = fields.Char(
         string="No. MoU Promosi",
-        related="promo_program_id.mou_number",
+        related="promo_reporting_program_id.mou_number",
         store=True,
         index=True,
     )
     promo_budget_source = fields.Selection(
-        related="promo_program_id.budget_source",
+        related="promo_reporting_program_id.budget_source",
         string="Sumber Beban Promo",
         store=True,
     )
     promo_principal_id = fields.Many2one(
         "id.principal",
-        related="promo_program_id.principal_id",
+        related="promo_reporting_program_id.principal_id",
         string="Prinsipal Promo",
         store=True,
         index=True,
@@ -88,7 +99,7 @@ class SaleOrderLine(models.Model):
         help="Porsi rupiah diskon yang ditagihkan kembali ke prinsipal",
     )
 
-    @api.depends("discount", "price_unit", "product_uom_qty", "reward_id", "promo_program_id")
+    @api.depends("discount", "price_unit", "product_uom_qty", "price_subtotal", "reward_id", "promo_program_id")
     def _compute_promo_discount_amount(self):
         for line in self:
             # 1. Direct discount percentage on line
@@ -96,15 +107,15 @@ class SaleOrderLine(models.Model):
                 gross = line.price_unit * line.product_uom_qty
                 line.promo_discount_amount = gross * (line.discount / 100.0)
             # 2. Reward lines with negative subtotal
-            elif line.price_subtotal < 0:
+            elif (line.reward_id or line.promo_program_id) and line.price_subtotal < 0:
                 line.promo_discount_amount = abs(line.price_subtotal)
             else:
                 line.promo_discount_amount = 0.0
 
-    @api.depends("promo_discount_amount", "promo_budget_source", "promo_program_id")
+    @api.depends("promo_discount_amount", "promo_budget_source", "promo_principal_id")
     def _compute_promo_claim_amount(self):
         for line in self:
-            if not line.promo_program_id or not line.promo_discount_amount:
+            if not line.promo_principal_id or not line.promo_discount_amount:
                 line.promo_claim_amount = 0.0
                 continue
 
@@ -118,9 +129,9 @@ class SaleOrderLine(models.Model):
 
     def _prepare_invoice_line(self, **optional_values):
         res = super()._prepare_invoice_line(**optional_values)
-        if self.promo_program_id:
+        if self.promo_reporting_program_id:
             res.update({
-                "promo_program_id": self.promo_program_id.id,
+                "promo_program_id": self.promo_reporting_program_id.id,
                 "promo_discount_amount": self.promo_discount_amount,
                 "promo_claim_amount": self.promo_claim_amount,
             })

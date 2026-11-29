@@ -29,6 +29,19 @@ class FmcgApprovalCategory(models.Model):
         string="Tiering Berdasarkan Persentase Diskon",
         help="Jika aktif, tier approver ditentukan berdasarkan persentase diskon.",
     )
+    assigned_tiers_only = fields.Boolean(
+        string="Assigned Tiers Only",
+        help="Restrict decisions to the assigned approver and prevent director override or self-approval.",
+    )
+    enforce_tier_ranges = fields.Boolean(
+        string="Enforce Tier Ranges",
+        help="Use both minimum and maximum thresholds for amounts or discounts. A zero maximum is unlimited.",
+    )
+    rejection_policy = fields.Selection(
+        [("stop", "Stop on first rejection"), ("continue", "Forward rejection to the next tier")],
+        required=True, default="stop",
+        help="Forwarding keeps the rejection in history. The final tier determines the outcome.",
+    )
     rule_ids = fields.One2many(
         "fmcg.approval.rule",
         "category_id",
@@ -67,7 +80,14 @@ class FmcgApprovalCategory(models.Model):
                 continue
             if self.has_discount_tiers and r.min_discount > 0 and discount_percent < r.min_discount:
                 continue
+            if self.enforce_tier_ranges and (
+                (self.has_amount_tiers and r.max_amount and amount > r.max_amount)
+                or (self.has_discount_tiers and r.max_discount and discount_percent > r.max_discount)
+            ):
+                continue
             applicable.append(r)
+        if self.enforce_tier_ranges:
+            return applicable
         return applicable or list(rules[:1])
 
     def _free_zone_limit(self, principal_id=False):

@@ -1,0 +1,12 @@
+<odoo>
+    <record id="promo_claim_company_rule" model="ir.rule">
+        <field name="name">Promo claims in enabled companies</field>
+        <field name="model_id" ref="model_id_promo_claim"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="promo_claim_line_company_rule" model="ir.rule">
+        <field name="name">Promo claim allocations in enabled companies</field>
+        <field name="model_id" ref="model_id_promo_claim_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

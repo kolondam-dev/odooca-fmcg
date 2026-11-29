@@ -8,7 +8,7 @@
                 <field name="sequence" widget="handle"/>
                 <field name="name"/>
                 <field name="code"/>
-                <field name="res_model"/>
+                <field name="res_model" string="Proses / Dokumen"/>
                 <field name="has_amount_tiers"/>
                 <field name="has_discount_tiers"/>
                 <field name="active" widget="boolean_toggle"/>
@@ -23,7 +23,7 @@
             <form string="Kategori Persetujuan FMCG">
                 <sheet>
                     <div class="oe_title">
-                        <span class="o_form_label">Nama Kategori</span>
+                        <span class="o_form_label">Nama Workflow Persetujuan</span>
                         <h1>
                             <field name="name" placeholder="mis. Diskon di Bawah HPP"/>
                         </h1>
@@ -31,13 +31,16 @@
                     <group>
                         <group string="Konfigurasi Teknis">
                             <field name="code"/>
-                            <field name="res_model"/>
+                            <field name="res_model" string="Proses / Dokumen"/>
                             <field name="sequence"/>
                             <field name="active"/>
                         </group>
                         <group string="Karakteristik Tiering">
                             <field name="has_amount_tiers"/>
                             <field name="has_discount_tiers"/>
+                            <field name="enforce_tier_ranges" invisible="not has_amount_tiers and not has_discount_tiers"/>
+                            <field name="assigned_tiers_only"/>
+                            <field name="rejection_policy"/>
                             <field name="cumulative_scope" invisible="not has_discount_tiers"/>
                         </group>
                     </group>
@@ -54,6 +57,8 @@
                                     <field name="max_amount" string="Max (Rp)"/>
                                     <field name="min_discount" string="Min (%)"/>
                                     <field name="max_discount" string="Max (%)"/>
+                                    <field name="principal_id" optional="hide"/>
+                                    <field name="is_free_zone" optional="hide"/>
                                     <field name="sla_hours" string="SLA (Jam)"/>
                                 </list>
                             </field>

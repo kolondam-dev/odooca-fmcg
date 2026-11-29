@@ -6,9 +6,11 @@
         <field name="model">sale.order.line</field>
         <field name="arch" type="xml">
             <pivot string="Ringkasan Klaim Promosi Prinsipal" sample="1">
+                <field name="currency_id" type="row"/>
                 <field name="promo_principal_id" type="row"/>
+                <field name="promo_reporting_program_id" type="row"/>
                 <field name="promo_mou_number" type="row"/>
-                <field name="create_date" interval="month" type="col"/>
+                <field name="promo_reporting_date" interval="month" type="col"/>
                 <field name="promo_discount_amount" type="measure"/>
                 <field name="promo_claim_amount" type="measure"/>
             </pivot>
@@ -24,9 +26,11 @@
                 <field name="order_id" string="Nomor SO"/>
                 <field name="order_partner_id" string="Outlet / Toko"/>
                 <field name="promo_principal_id" string="Prinsipal"/>
-                <field name="promo_program_id" string="Program Promosi"/>
+                <field name="promo_reporting_program_id" string="Program Promosi"/>
                 <field name="promo_mou_number" string="Nomor MoU"/>
                 <field name="product_id" string="SKU Produk"/>
+                <field name="promo_reporting_date"/>
+                <field name="currency_id"/>
                 <field name="product_uom_qty" string="Kuantitas"/>
                 <field name="price_subtotal" string="Subtotal Nilai"/>
                 <field name="promo_discount_amount" widget="monetary" string="Diskon Diberikan"/>
@@ -43,15 +47,17 @@
             <search string="Cari Klaim Promosi">
                 <field name="promo_principal_id"/>
                 <field name="promo_mou_number"/>
-                <field name="promo_program_id"/>
+                <field name="promo_reporting_program_id"/>
                 <field name="order_partner_id"/>
+                <field name="currency_id"/>
+                <filter name="filter_order_date" string="Order Date" date="promo_reporting_date"/>
                 <filter name="filter_has_claim" string="Memiliki Tagihan Klaim" domain="[('promo_claim_amount', '>', 0)]"/>
                 <filter name="filter_principal_100" string="Beban Prinsipal 100%" domain="[('promo_budget_source', '=', 'principal')]"/>
                 <filter name="filter_joint_50" string="Joint Sharing 50:50" domain="[('promo_budget_source', '=', 'joint')]"/>
                 <separator/>
                 <filter name="group_principal" string="Prinsipal" domain="[]" context="{'group_by': 'promo_principal_id'}"/>
                 <filter name="group_mou" string="Nomor MoU" domain="[]" context="{'group_by': 'promo_mou_number'}"/>
-                <filter name="group_program" string="Program Promo" domain="[]" context="{'group_by': 'promo_program_id'}"/>
+                <filter name="group_program" string="Program Promo" domain="[]" context="{'group_by': 'promo_reporting_program_id'}"/>
             </search>
         </field>
     </record>
@@ -61,7 +67,8 @@
         <field name="name">Laporan Klaim Tagihan Promosi Prinsipal</field>
         <field name="res_model">sale.order.line</field>
         <field name="view_mode">pivot,list</field>
-        <field name="domain">[('promo_claim_amount', '>', 0)]</field>
+        <field name="search_view_id" ref="view_sale_order_line_promo_claim_search"/>
+        <field name="domain">[('order_id.state','=','sale'),('promo_claim_amount', '>', 0)]</field>
         <field name="context">{'search_default_filter_has_claim': 1, 'search_default_group_principal': 1}</field>
         <field name="view_ids" eval="[(5, 0, 0),
             (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_sale_order_line_promo_claim_pivot')}),
