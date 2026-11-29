@@ -36,5 +36,11 @@
               parent="menu_fmcg_promo_root"
               action="action_promo_claim_report"
               sequence="2"/>
+    <menuitem id="menu_promo_monitor" name="Promotion Monitoring" parent="menu_fmcg_promo_root"
+              action="action_promo_monitor" sequence="3"/>
+    <menuitem id="menu_promo_claim_processing" name="Process Principal Claims" parent="menu_fmcg_promo_root"
+              action="action_promo_claims" sequence="4" groups="sales_team.group_sale_manager"/>
+    <menuitem id="menu_promo_discount_report" name="Promotion and Discount Report" parent="menu_fmcg_promo_root"
+              action="action_promo_discount_report" sequence="5"/>
 </odoo>
 

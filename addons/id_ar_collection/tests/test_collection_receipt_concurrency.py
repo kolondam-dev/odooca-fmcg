@@ -65,6 +65,9 @@ class TestCollectionReceiptConcurrency(TransactionCase):
             accountants = [new_test_user(
                 env, login=f"rcp-acc-{uuid.uuid4().hex[:10]}", groups="id_ar_collection.group_ar_accounting",
                 company_id=company.id) for _ in range(2)]
+            finances = [new_test_user(
+                env, login=f"rcp-fin-{uuid.uuid4().hex[:10]}", groups="id_ar_collection.group_ar_finance",
+                company_id=company.id) for _ in range(2)]
             moves = env["account.move"]
             for _ in range(3):
                 move = env["account.move"].create({
@@ -87,7 +90,7 @@ class TestCollectionReceiptConcurrency(TransactionCase):
                 "company": company.id, "receivable": receivable.id, "income": income.id, "general": general.id,
                 "journals": (sales | general | cash).ids, "cash_journal": cash.id,
                 "accounts": (receivable | income | cash_account | outstanding).ids, "partner": partner.id,
-                "accountants": [user.id for user in accountants],
+                "accountants": [user.id for user in accountants], "finances": [user.id for user in finances],
                 "collector": collector.id, "control": control.id, "moves": sorted(moves.ids)[:2], "sheet": sheet.id,
                 "lines": {line.move_id.id: line.id for line in sheet.line_ids},
                 "sheet2": sheet2.id, "move2": moves[2].id, "line2": sheet2.line_ids.id,
@@ -123,7 +126,7 @@ class TestCollectionReceiptConcurrency(TransactionCase):
             env = api.Environment(cr, SUPERUSER_ID, {})
             env["account.journal"].browse(ids["journals"]).unlink()
             cr.execute("UPDATE res_users SET active = FALSE WHERE id = ANY(%s)",
-                       ([ids["collector"], ids["control"], *ids["accountants"]],))  # arsip, tanpa hapus
+                       ([ids["collector"], ids["control"], *ids["accountants"], *ids["finances"]],))
             env["res.partner"].browse(ids["partner"]).unlink()  # sebelum akun: properti piutang menunjuk akun
             env["account.account"].browse(ids["accounts"]).unlink()
 
@@ -705,3 +708,144 @@ class TestCollectionReceiptConcurrency(TransactionCase):
 
     def test_double_validation_posts_exactly_one_payment(self):
         self._race_accounting(self._validate, self._validate, "accounting_validated", 1, 0.0, 0)
+
+    # ---- (h) verifikasi transfer: mutasi yang sama pada SJP berbeda (BE-20e 3/n, K39) ------------------------
+    def _transfer_receipt_id(self, db, ids, sheet, move, line, reference):
+        with db.cursor() as cr:
+            env = api.Environment(cr, ids["collector"], {})
+            result = env["id.mobile.command"].process_command({
+                "client_uuid": str(uuid.uuid4()), "type": "collection.receipt.submit",
+                "payload": {"sheet_id": sheet, "occurred_at": self._occurred(), "lines": [{
+                    "line_id": line, "invoice_id": move, "outcome": "paid", "method": "transfer",
+                    "transfer": {"reference": reference}, "amount": 1000, "expected_balance": 1000}]}})
+            self.assertEqual(result["status"], "accepted")
+            env.flush_all()
+            cr.execute("SELECT id FROM id_collection_receipt WHERE sheet_id = %s", (sheet,))
+            receipt_id = cr.fetchone()[0]
+            cr.commit()
+        return receipt_id
+
+    def test_same_mutation_on_two_sheets_stores_one_verification_and_loser_stays_posted_and_protected(self):
+        db, ids = self._setup()
+        first = ids["moves"][0]
+        winner = self._transfer_receipt_id(db, ids, ids["sheet"], first, ids["lines"][first], "TRF-A")
+        loser = self._transfer_receipt_id(db, ids, ids["sheet2"], ids["move2"], ids["line2"], "TRF-B")
+        cr1 = db.cursor()
+        cr1.execute("SET LOCAL lock_timeout = '20s'")
+        env1 = api.Environment(cr1, ids["finances"][0], {})
+        outcome = {}
+        try:
+            env1["id.collection.receipt"].browse(winner).verify_transfer("MUT-RACE", 1000)
+            env1.flush_all()
+
+            def other(env2):
+                env2["id.collection.receipt"].browse(loser).verify_transfer("mut-race", 1000)
+                env2.flush_all()
+
+            thread = self._run_in_thread(db, other, outcome, ids["finances"][1])
+            time.sleep(WAIT)
+            self.assertTrue(thread.is_alive(), "verifikasi kedua harus menunggu indeks unik mutasi")
+            self._assert_blocked_by(db, outcome["pid"], cr1._cnx.get_backend_pid())
+            cr1.commit()
+        finally:
+            cr1.close()
+        thread.join(JOIN)
+        self.assertFalse(thread.is_alive(), "menggantung" + self._hang_report(db, thread))
+        self.assertIsInstance(outcome.get("error"), UserError, outcome)
+        with db.cursor() as cr:
+            cr.execute(
+                "SELECT r.id, r.state, r.verifier_id, r.verified_at, r.mutation_reference, "
+                "bool_and(l.holds_invoice) FROM id_collection_receipt r "
+                "JOIN id_collection_receipt_line l ON l.receipt_id = r.id WHERE r.id IN %s GROUP BY r.id",
+                ((winner, loser),))
+            rows = {row[0]: row[1:] for row in cr.fetchall()}
+        self.assertEqual(rows[winner][0:2], ("finance_verified", ids["finances"][0]))
+        self.assertEqual(rows[winner][3:], ("MUT-RACE", True))
+        self.assertEqual(rows[loser], ("posted", None, None, None, True))  # kalah: tanpa metadata, tetap terproteksi
+
+    # ---- (i) bukti K38/K39: validasi vs rekonsiliasi native; verifikasi vs tolak -------------------------------
+    def test_accounting_validation_waits_for_native_reconcile_then_refuses_stale_balance(self):
+        db, ids = self._setup()
+        receipt_id = self._desk_receipt(db, ids)
+        cr_native = db.cursor()
+        cr_native.execute("SET LOCAL lock_timeout = '20s'")
+        env_native = api.Environment(cr_native, SUPERUSER_ID, {})
+        outcome = {}
+        try:
+            self.assertEqual(self._native_reconcile(env_native, ids, 400.0), 600.0)
+
+            def validate(env2):
+                self._validate(env2, ids, receipt_id)
+                env2.flush_all()
+
+            thread = self._run_in_thread(db, validate, outcome, ids["accountants"][0])
+            time.sleep(WAIT)
+            self.assertTrue(thread.is_alive(), "validasi harus menunggu rekonsiliasi native yang belum commit")
+            self._assert_blocked_by(db, outcome["pid"], cr_native._cnx.get_backend_pid())
+            cr_native.commit()
+        finally:
+            cr_native.close()
+        thread.join(JOIN)
+        self.assertFalse(thread.is_alive(), "menggantung" + self._hang_report(db, thread))
+        self.assertIsInstance(outcome.get("error"), UserError, outcome)  # saldo dibaca ulang: 600 < klaim 1000
+        self.assertEqual(self._accounting_state(db, ids, receipt_id), ("cashier_validated", 0, 600.0, 1))
+
+    def _race_transfer(self, first, first_uid_key, second, second_uid_key, expect_error):
+        """Satu penerimaan transfer `posted`; `first` ditahan, `second` menunggu di thread."""
+        db, ids = self._setup()
+        first_move = ids["moves"][0]
+        receipt_id = self._transfer_receipt_id(db, ids, ids["sheet"], first_move, ids["lines"][first_move], "TRF-RACE")
+        ids["other_receipt"] = self._transfer_receipt_id(  # penerimaan lain (SJP lain) untuk uji pemakaian ulang mutasi
+            db, ids, ids["sheet2"], ids["move2"], ids["line2"], "TRF-OTHER")
+        cr1 = db.cursor()
+        cr1.execute("SET LOCAL lock_timeout = '20s'")
+        env1 = api.Environment(cr1, ids[first_uid_key[0]][first_uid_key[1]], {})
+        outcome = {}
+        try:
+            first(env1, ids, receipt_id)
+            env1.flush_all()
+
+            def work(env2):
+                second(env2, ids, receipt_id)
+                env2.flush_all()
+
+            thread = self._run_in_thread(db, work, outcome, ids[second_uid_key[0]][second_uid_key[1]])
+            time.sleep(WAIT)
+            self.assertTrue(thread.is_alive(), "transaksi kedua harus menunggu yang belum commit")
+            self._assert_blocked_by(db, outcome["pid"], cr1._cnx.get_backend_pid())
+            cr1.commit()
+        finally:
+            cr1.close()
+        thread.join(JOIN)
+        self.assertFalse(thread.is_alive(), "menggantung" + self._hang_report(db, thread))
+        if expect_error:
+            self.assertIsInstance(outcome.get("error"), UserError, outcome)
+        else:
+            self.assertNotIn("error", outcome, outcome.get("error"))
+        with db.cursor() as cr:
+            cr.execute(
+                "SELECT r.state, r.verifier_id, r.verified_at, r.mutation_reference, bool_and(l.holds_invoice) "
+                "FROM id_collection_receipt r JOIN id_collection_receipt_line l ON l.receipt_id = r.id "
+                "WHERE r.id = %s GROUP BY r.id", (receipt_id,))
+            return cr.fetchone(), ids, db
+
+    @staticmethod
+    def _verify(env, ids, receipt_id):
+        env["id.collection.receipt"].browse(receipt_id).verify_transfer("MUT-RACE-2", 1000)
+
+    def test_verification_wins_then_reject_waits_and_rejects_releasing_protection_and_mutation(self):
+        row, ids, db = self._race_transfer(self._verify, ("finances", 0), self._reject, ("accountants", 0), False)
+        self.assertEqual((row[0], row[1], row[4]), ("rejected", ids["finances"][0], False))
+        # Mutasi yang dilepas penolakan bisa memverifikasi penerimaan lain (transaksi baru, perusahaan sama).
+        with db.cursor() as cr:
+            env = api.Environment(cr, ids["finances"][1], {})
+            env["id.collection.receipt"].browse(ids["other_receipt"]).verify_transfer("mut-race-2", 1000)
+            env.flush_all()
+            cr.execute("SELECT state, mutation_reference FROM id_collection_receipt WHERE id = %s",
+                       (ids["other_receipt"],))
+            self.assertEqual(cr.fetchone(), ("finance_verified", "mut-race-2"))
+            cr.commit()
+
+    def test_reject_wins_then_verification_waits_and_is_refused_without_metadata(self):
+        row, _ids, _db = self._race_transfer(self._reject, ("accountants", 0), self._verify, ("finances", 0), True)
+        self.assertEqual(row, ("rejected", None, None, None, False))  # tanpa verifier, waktu, maupun referensi

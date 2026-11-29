@@ -471,3 +471,23 @@
 [2026-11-29T07:33:43+07:00] [INFO] PR #214 keputusan tanggal jurnal
 - pemilik: hari terima WITA, tolak jika terkunci; kode tidak berubah; konfirmasi Finance diminta Supervisor
 - Task managed by claude-dev agent at 2026-11-29T07:33:43+07:00
+
+[2026-11-29T08:12:50+07:00] [INFO] BE-20e 3/n verifikasi finance transfer
+- group_ar_finance; verify_transfer; accounting_validate menerima transfer ke jurnal bank; indeks unik mutasi; tes dua transaksi=K39; collection_v2 OFF
+- Task managed by claude-dev agent at 2026-11-29T08:12:50+07:00
+
+[2026-11-29T14:12:39+07:00] [INFO] PR #219 perbaikan HOLD
+- pulihkan jurnal tunai kas/bank + tes regresi; tes dua transaksi mutasi sama beda SJP
+- Task managed by claude-dev agent at 2026-11-29T14:12:39+07:00
+
+[2026-11-29T17:07:43+07:00] [INFO] BE-20e bukti konkurensi K38/K39
+- tes dua transaksi: validasi vs native reconcile; verifikasi vs tolak dua urutan; tanpa perubahan kode produksi
+- Task managed by claude-dev agent at 2026-11-29T17:07:43+07:00
+
+[2026-11-29T17:33:26+07:00] [INFO] PR #220 perbaikan HOLD
+- assertion K39: pemakaian ulang mutasi setelah tolak; verified_at kosong saat tolak menang
+- Task managed by claude-dev agent at 2026-11-29T17:33:26+07:00
+
+[2026-11-29T18:27:08+07:00] [INFO] PR #220 sinkron main 96e79ac
+- rebase; konflik HANDOFF; CI diulang
+- Task managed by claude-dev agent at 2026-11-29T18:27:08+07:00

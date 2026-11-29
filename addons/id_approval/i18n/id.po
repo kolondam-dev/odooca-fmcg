@@ -1,0 +1,28 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo 19\n"
+"Language: id\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. module: id_approval
+#: model:ir.model.fields,field_description:id_approval.field_fmcg_approval_category__assigned_tiers_only
+msgid "Assigned Tiers Only"
+msgstr "Hanya Approver Tier yang Ditugaskan"
+
+#. module: id_approval
+#: model:ir.model.fields.selection,name:id_approval.selection__fmcg_approval_category__rejection_policy__stop
+#: model:ir.model.fields.selection,name:id_approval.selection__fmcg_approval_request__rejection_policy__stop
+msgid "Stop on first rejection"
+msgstr "Berhenti pada penolakan pertama"
+
+#. module: id_approval
+#: model:ir.model.fields.selection,name:id_approval.selection__fmcg_approval_category__rejection_policy__continue
+#: model:ir.model.fields.selection,name:id_approval.selection__fmcg_approval_request__rejection_policy__continue
+msgid "Forward rejection to the next tier"
+msgstr "Teruskan penolakan ke tier berikutnya"
+
+#. module: id_approval
+#: model:ir.model.fields,field_description:id_approval.field_fmcg_approval_category__enforce_tier_ranges
+msgid "Enforce Tier Ranges"
+msgstr "Terapkan Rentang Tier"

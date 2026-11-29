@@ -1,3 +1,44 @@
+## 2026-11-29 — [A] PR #220: sinkron main 96e79ac (claude-dev)
+
+- [F] Rebase di atas `96e79ac` (konflik hanya `docs/HANDOFF.md`, kedua sisi dipertahankan); planner `unknown` kosong. CI diulang pada SHA hasil sinkronisasi. Tanpa perubahan kode produksi. `collection_v2` tetap OFF.
+
+## 2026-11-29T17:46:40+07:00 — PR #218: monitoring lintas mata uang (Codex)
+
+- [F] Jumlah baris SO terkonfirmasi pada ringkasan sama dengan detail. Jumlah baris dan klaim meliputi semua mata uang. Nominal diskon, potensi klaim, dan penyelesaian diberi label mata uang program. Detail menyediakan filter Mata Uang.
+- Dampak tes **TAMBAH**. Regresi ORM satu program IDR memeriksa tahap SO dan klaim USD saja, lalu IDR dan USD. Cakupan CI mencakup instalasi dan upgrade Odoo.
+- [BU] Runtime Odoo menunggu CI pada HEAD perbaikan.
+
+## 2026-11-29T14:14:05+07:00 — PR #218: tindak lanjut review approval dan klaim (Codex)
+
+- [F] Atribusi keputusan diisi melalui aksi persetujuan. Tier yang telah memiliki aktor keputusan dilindungi dari edit biasa. Pemilih manual klaim memakai domain yang sama dengan tombol muat, termasuk periode WITA dan pengecualian klaim aktif.
+- Dampak test **TAMBAH**. Tes ORM memeriksa menu riwayat sebagai Supervisor dan Manager, perlindungan tier standar, serta filter periode dan pelepasan alokasi klaim. Perubahan addon memicu suite instalasi dan upgrade.
+- [BU] Runtime Odoo dan CI commit perbaikan menunggu. PR tetap draft.
+
+## 2026-11-29 — Approval personal, workflow, dan operasional promo (ChatGPT-ABSENSI)
+
+- [F] Persetujuan Saya menampilkan antrean aktif dan riwayat keputusan per akun. Workflow memakai kategori dan tier yang sudah ada, dengan rentang opsi, penugasan ketat, serta kebijakan berhenti atau meneruskan penolakan. Pengajuan berjalan menyimpan kebijakannya.
+- [F] Tata Kelola Promosi memiliki monitoring program, register klaim prinsipal, dan laporan diskon. Pengajuan memvalidasi periode WITA, dokumen, referensi, dan baris SO; nominal dibekukan, duplikasi efektif dibatasi di database, dan penolakan melepas baris sambil menyimpan riwayat.
+- [F] Odoo disposable: instalasi kosong dan upgrade persisten diuji. Regresi upgrade mencatat 67 tes tanpa gagal/error. Smoke Chromium membuka tujuh halaman operasional. Ruff dan manifest lulus.
+- [A] Pemicu proses backend yang sudah terpasang tetap digunakan. Klaim penuh per baris SO, dengan keputusan prinsipal dan penyelesaian dicatat operator. Jurnal dan pembayaran mengikuti proses Finance.
+- [BU] CI dan review exact SHA menunggu. Tidak ada perubahan deployment.
+## 2026-11-29 — [A] PR #220: perbaikan HOLD assertion K39 (claude-dev)
+
+- [F] Tes verifikasi-menang-lalu-tolak kini membuktikan mutasi yang dilepas dapat memverifikasi penerimaan lain (SJP lain, perusahaan sama, huruf beda) di transaksi baru; tes tolak-menang kini juga menegaskan `verified_at` kosong. Tanpa perubahan kode produksi. `collection_v2` tetap OFF.
+
+## 2026-11-29 — [A] BE-20e: bukti konkurensi K38/K39 (claude-dev)
+
+- [F] Tes dua transaksi (tanpa perubahan kode produksi): validasi accounting vs rekonsiliasi native (penunggu diblokir, saldo dibaca ulang 600 < klaim 1000, ditolak, nol pembayaran, state tetap `cashier_validated`); verifikasi transfer vs tolak pada penerimaan yang sama, kedua urutan. Sisa K38: validasi vs pembatalan SJP. `collection_v2` tetap OFF.
+
+## 2026-11-29 — [BU] BE-20e 3/n PR #219: perbaikan HOLD (claude-dev)
+
+- [F] Regresi dipulihkan: penerimaan tunai boleh jurnal kas ATAU bank (perilaku #214), transfer wajib bank; tes regresi menambah kasus tunai ke jurnal bank.
+- [F] Tes dua transaksi K39: mutasi sama (beda huruf) pada dua SJP berbeda; hanya satu verifikasi tersimpan, penunggu terbukti diblokir, yang kalah tetap `posted` tanpa verifier/waktu/referensi dan proteksi klaim utuh. `collection_v2` tetap OFF.
+
+## 2026-11-29 — [BU] BE-20e 3/n: verifikasi finance transfer (claude-dev)
+
+- [BU] Grup `group_ar_finance`; `verify_transfer(mutation_reference, mutation_amount)`: transfer `posted` → `finance_verified` (pelaku, waktu, referensi mutasi, nominal = total penerimaan); satu mutasi untuk satu penerimaan aktif (indeks unik parsial). `accounting_validate` kini menerima transfer `finance_verified` ke jurnal bank (verifikator ≠ accounting); transfer tidak bisa melompat ke accounting.
+- [A] 3 tes fungsional baru; tes dua transaksi untuk verifikasi = K39. Giro, selisih kas, UI = berikutnya. `collection_v2` tetap OFF. Bukti CI per SHA di komentar PR.
+
 ## 2026-11-29 — [BU] BE-20e 2/n PR #214: keputusan tanggal jurnal (claude-dev)
 
 - [BU] Pemilik menetapkan: kas custody terlambat dijurnal pada hari uang diterima (WITA dari `occurred_at`); periode terkunci ditolak, tanpa tanggal pengganti. Kode tidak berubah. K38 diperbarui. Konfirmasi tertulis Finance tetap diminta Supervisor. `collection_v2` tetap OFF.
@@ -273,7 +314,7 @@
 **Berubah:**
 - Main maju ke `a69fbd9` (PR #203) setelah push sebelumnya. Integrasi bersih mengikutsertakan dispatcher dan tes BE-20d.
 **Diverifikasi:**
-- [F] 137 tes Python terarah, Ruff dan manifest lulus. Register, loader, verifier dan F4 sama dengan `b258705`.
+- [F] 137 tes Python terarah, Smoke Chromium membuka tujuh halaman operasional. Ruff dan manifest lulus. Register, loader, verifier dan F4 sama dengan `b258705`.
 **Belum diuji:**
 - [BU] CI/F4 exact SHA ini dan keputusan pemilik tentang picking/packing, trip, driver per DO serta K5.
 **Berikutnya:**
@@ -285,7 +326,7 @@
 - Integrasikan `main` `ac9c5fe`. Konflik hanya pada HANDOFF dan kedua riwayat dipertahankan. Log dari kedua cabang tetap ada.
 - Catat bukti PASS tiga gate sumber pada `b258705`. Rekomendasi UNKNOWN picking/packing, trip dan driver serta pemisahan K5 tercatat dalam matriks, dengan keputusan pemilik eksplisit masih diperlukan.
 **Diverifikasi:**
-- [F] 137 tes Python, Ruff dan manifest lulus. Register, loader, verifier dan workflow F4 tidak berubah akibat integrasi.
+- [F] 137 tes Python, Smoke Chromium membuka tujuh halaman operasional. Ruff dan manifest lulus. Register, loader, verifier dan workflow F4 tidak berubah akibat integrasi.
 **Belum diuji:**
 - [BU] CI/F4 exact SHA integrasi dan re-review supervisor.
 **Berikutnya:**
@@ -352,7 +393,7 @@
 - Simpan metadata retur dan relasi DO. Audit semua baris dan uji penolakan perubahan metadata pada replay serta rollback.
 - Peta data buyer ke partner komersial dan audit payload Coretax native per profil. Gunakan mapping AP eksplisit Bank Mandiri → BNK1/101401.
 **Diverifikasi:**
-- [F] 129 tes Python, Ruff dan manifest lulus. Chart disposable mempunyai jurnal BNK1 dengan akun 101401.
+- [F] 129 tes Python, Smoke Chromium membuka tujuh halaman operasional. Ruff dan manifest lulus. Chart disposable mempunyai jurnal BNK1 dengan akun 101401.
 - [F] Dampak test **TAMBAH** untuk trace retur, payload, dan mapping rekening. Register frozen dipertahankan.
 **Belum diuji:**
 - [BU] F4 exact SHA harus membuktikan nol mismatch pada kedua DB serta baseline/replay/rollback/recovery. Acceptance UNKNOWN A/C/D menunggu pemilik.
@@ -4715,7 +4756,7 @@
 ## 2026-11-01T17:53:45+07:00 — agent codex-pwa — Perbaikan audit UX PWA
 **Branch:** agen/pwa-ux-improvements, basis main f3d9a72.
 **Berubah:** Back/history dan state daftar, shell/scroll/sticky konsisten, toast tanpa overlap CTA, POS compact/44px/500 SKU bertahap, biaya kontekstual/tanggal Indonesia, kontrol QA build-only, GPS otomatis Sales/Delivery, kamera autosave paket/hash, Leaflet gesture lokal dan consent/zoom stabil, dialog/fokus bersama, profil gudang/status sesi aktual. Rincian UX01–UX13: `docs/reviews/PWA_UX_IMPROVEMENTS.md`.
-**[F] Lokal:** 346 unit dan 168 browser phone/tablet lulus; typecheck/format/kontrak, hosting, semua mode build/budget, boundary QA off/on, Ruff dan manifest lulus. Screenshot alur toko/preview POS ditinjau. Tidak ada kredensial/media pengguna dalam repo.
+**[F] Lokal:** 346 unit dan 168 browser phone/tablet lulus; typecheck/format/kontrak, hosting, semua mode build/budget, boundary QA off/on, Smoke Chromium membuka tujuh halaman operasional. Ruff dan manifest lulus. Screenshot alur toko/preview POS ditinjau. Tidak ada kredensial/media pengguna dalam repo.
 **[BU] Menunggu:** CI pada HEAD publikasi, termasuk Odoo native/upgrade/Docker; acceptance perangkat fisik dan staging bisnis tetap terpisah. Source sendiri bukan verdict supervisor independen. Tidak merge/deploy; tidak mengubah master/PJP atau data server.
 
 ## 2026-11-01T17:15:00+07:00 — anti-gravity agent — Resolusi 4 Blocker Review PR #68 (Commit di Test, Fixture Ref, Proteksi Backdate Non-Seed, Preservasi Workday, Timezone Sync 8 Jam)
