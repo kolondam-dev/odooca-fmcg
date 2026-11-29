@@ -1063,3 +1063,15 @@ class TestCollectionReceipt(TransactionCase):
         cash = self._cashier_receipt(self._sheet([move]), [move])
         with self.assertRaises(UserError):
             cash.with_user(self._finance()).verify_transfer("MUT-5", cash.amount_total)
+
+    def test_cash_receipt_may_use_active_cash_or_bank_journal_but_transfer_requires_bank(self):
+        """Regresi #214: tunai boleh dijurnalkan ke jurnal kas ATAU bank; transfer wajib bank."""
+        move_a, move_b = self._invoice(), self._invoice()
+        accountant = self._accountant()
+        cash_receipt = self._cashier_receipt(self._sheet([move_a]), [move_a], token="CASH-KAS")
+        cash_receipt.with_user(accountant).accounting_validate(self._cash_journal().id)
+        self.assertEqual(cash_receipt.line_ids.payment_id.journal_id, self._cash_journal())
+        bank_receipt = self._cashier_receipt(self._sheet([move_b]), [move_b], token="CASH-BANK")
+        bank_receipt.with_user(accountant).accounting_validate(self._bank_journal().id)  # setoran tunai ke bank
+        self.assertEqual((bank_receipt.state, bank_receipt.line_ids.payment_id.journal_id),
+                         ("accounting_validated", self._bank_journal()))

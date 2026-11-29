@@ -13,8 +13,9 @@ from psycopg2 import IntegrityError
 ACCOUNTING_GROUP = "id_ar_collection.group_ar_accounting"
 FINANCE_GROUP = "id_ar_collection.group_ar_finance"
 MUTATION_INDEX = "id_collection_receipt_mutation_ref"
-# Metode -> (state siap accounting, jenis jurnal). Tunai: dihitung kasir. Transfer: mutasi diverifikasi finance.
-READY = {"cash": ("cashier_validated", "cash"), "transfer": ("finance_verified", "bank")}
+# Metode -> (state siap accounting, jenis jurnal yang diizinkan). Tunai: dihitung kasir, boleh jurnal kas atau bank
+# (setoran ke bank, perilaku #214). Transfer: mutasi diverifikasi finance, wajib jurnal bank.
+READY = {"cash": ("cashier_validated", ("cash", "bank")), "transfer": ("finance_verified", ("bank",))}
 OPEN_STATES = ("posted", "cashier_validated", "finance_verified", "instrument_registered")
 
 
@@ -73,7 +74,7 @@ class CollectionReceiptAccounting(models.Model):
             raise AccessError(_("Penerimaan tidak ditemukan."))
         receipt = self._lock_for_decision(receipt)
         sheet = receipt.sheet_id
-        ready_state, journal_type = READY.get(receipt.method, (None, None))
+        ready_state, journal_types = READY.get(receipt.method, (None, ()))
         if ready_state is None or receipt.state != ready_state:
             raise UserError(_(
                 "Hanya penerimaan tunai yang sudah dihitung kasir atau transfer yang sudah diverifikasi finance "
@@ -88,8 +89,8 @@ class CollectionReceiptAccounting(models.Model):
             if currency.compare_amounts(line.difference, 0.0):
                 raise UserError(_("Selisih kas pada faktur %s belum diselesaikan.", line.move_id.name))
         journal = self.env["account.journal"].sudo().browse(self._int(journal_id, "journal_id")).exists()
-        if not journal or journal.company_id != company or journal.type != journal_type or not journal.active:
-            raise UserError(_("Jurnal pembayaran harus jurnal %s aktif milik perusahaan ini.", journal_type))
+        if not journal or journal.company_id != company or journal.type not in journal_types or not journal.active:
+            raise UserError(_("Jurnal pembayaran harus jurnal %s aktif milik perusahaan ini.", "/".join(journal_types)))
         balances = self._read_balances(money_lines.move_id.ids, currency)
         for line in money_lines:  # saldo dibaca ulang di bawah lock: pelunasan lewat jalur lain tidak dilanggar
             balance = balances.get(line.move_id.id, 0.0)
