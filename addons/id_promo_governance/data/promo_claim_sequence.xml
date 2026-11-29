@@ -1,0 +1,9 @@
+<odoo noupdate="1">
+    <record id="sequence_promo_claim" model="ir.sequence">
+        <field name="name">Principal Promotion Claim</field>
+        <field name="code">id.promo.claim</field>
+        <field name="prefix">CLM/</field>
+        <field name="padding">6</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

@@ -2,7 +2,7 @@
     "name": "FMCG Approval Governance & Multi-Tier Workflow",
     "summary": "Mesin persetujuan berjenjang mandiri FMCG: credit limit, ToP, diskon taktikal, "
                "HPP guard, SKU baru, promo, cuti, biaya operasional, dan early inbound.",
-    "version": "19.0.1.0.0",
+    "version": "19.0.2.0.0",
     "category": "Management",
     "license": "LGPL-3",
     "author": "kolondam-dev",

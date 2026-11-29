@@ -1,8 +1,10 @@
 from odoo import fields
 from odoo.exceptions import AccessError, UserError
-from odoo.tests.common import TransactionCase
+from odoo.tests.common import TransactionCase, tagged
 
 
+# Record rules installed by downstream modules require the complete registry.
+@tagged("post_install", "-at_install")
 class TestApprovalEngine(TransactionCase):
     @classmethod
     def setUpClass(cls):
@@ -812,3 +814,43 @@ class TestApprovalEngine(TransactionCase):
         ])
         self.assertIn(req, my_reqs)
 
+
+    def test_forwarded_rejection_keeps_personal_history_and_snapshots_policy(self):
+        action = self.partner_tempo.action_request_credit_limit_approval(reason="Workflow reference")
+        request = self.env["fmcg.approval.request"].browse(action["res_id"])
+        self.assertEqual(request.rejection_policy, "stop")
+        request.category_id.write({"rejection_policy": "continue", "assigned_tiers_only": True})
+        self.assertEqual(request.rejection_policy, "stop")
+
+        # Rebuild the workflow from the business entry point with a fresh document.
+        partner = self.env["res.partner"].create({
+            "name": "Forward workflow customer", "property_payment_term_id": self.term_tempo.id,
+            "credit_mode": "limit", "credit_limit": 5_000_000,
+        })
+        action = partner.action_request_credit_limit_approval(reason="Escalate to manager")
+        request = self.env["fmcg.approval.request"].browse(action["res_id"])
+        self.assertEqual(request.rejection_policy, "continue")
+        request.category_id.rejection_policy = "stop"
+        # Directors in a tier group are eligible for that tier; a specifically assigned user is exclusive.
+        request.sudo().line_ids[0].write({"group_id": False, "user_id": self.user_spv.id, "approver_type": "user"})
+        with self.assertRaises(AccessError):
+            request.with_user(self.user_dir).action_approve()
+        request.with_user(self.user_spv).action_reject(notes="Require second-level review")
+        self.assertEqual((request.state, request.current_tier_sequence), ("pending", 2))
+        self.assertEqual(request.line_ids[0].actual_approver_id, self.user_spv)
+        self.assertEqual(request.line_ids[0].notes, "Require second-level review")
+        request.with_user(self.user_mgr).action_approve()
+        self.assertEqual((request.state, partner.credit_approval_state), ("approved", "approved"))
+
+    def test_workflow_conditions_use_optional_maximum(self):
+        category = self.env["fmcg.approval.category"].create({
+            "name": "Range fixture", "code": "range_fixture", "res_model": "account.payment",
+            "has_amount_tiers": True, "enforce_tier_ranges": True,
+        })
+        low, high = self.env["fmcg.approval.rule"].create([
+            {"name": "Range 1", "category_id": category.id, "min_amount": 100, "max_amount": 500},
+            {"name": "Range 2", "category_id": category.id, "min_amount": 501},
+        ])
+        self.assertEqual(category._applicable_tier_rules(False, 0, 99), [])
+        self.assertEqual(category._applicable_tier_rules(False, 0, 500), [low])
+        self.assertEqual(category._applicable_tier_rules(False, 0, 501), [high])

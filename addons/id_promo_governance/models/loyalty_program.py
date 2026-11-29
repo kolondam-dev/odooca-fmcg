@@ -105,14 +105,39 @@ class LoyaltyProgram(models.Model):
     )
 
     def _compute_claim_totals(self):
-        so_line_model = self.env["sale.order.line"]
-        for record in self:
-            lines = so_line_model.search([
-                ("promo_program_id", "=", record.id),
-                ("order_id.state", "in", ["sale", "done"]),
-            ])
-            record.order_line_count = len(lines)
-            record.total_claimable_amount = sum(lines.mapped("promo_claim_amount"))
+        groups = self.env["sale.order.line"]._read_group([
+            ("promo_reporting_program_id", "in", self.ids),
+            ("order_id.state", "=", "sale"),
+        ], ["promo_reporting_program_id", "currency_id"], [
+            "__count", "promo_discount_amount:sum", "promo_claim_amount:sum",
+        ])
+        totals = {(program.id, currency.id): (count, discount, claim)
+                  for program, currency, count, discount, claim in groups}
+        for program in self:
+            program.order_line_count, program.monitored_discount_amount, program.total_claimable_amount = (
+                totals.get((program.id, program.currency_id.id), (0, 0, 0))
+            )
+
+    monitored_discount_amount = fields.Monetary(
+        string="Confirmed Discount", compute="_compute_claim_totals", currency_field="currency_id",
+    )
+    confirmed_claim_count = fields.Integer(compute="_compute_confirmed_claims", groups="sales_team.group_sale_manager")
+    settled_claim_amount = fields.Monetary(
+        compute="_compute_confirmed_claims", currency_field="currency_id", groups="sales_team.group_sale_manager",
+    )
+
+    def _compute_confirmed_claims(self):
+        groups = self.env["id.promo.claim"]._read_group(
+            [("program_id", "in", self.ids), ("state", "in", ["submitted", "approved", "settled"])],
+            ["program_id", "currency_id", "state"], ["__count", "total_amount:sum"],
+        )
+        totals = {program.id: [0, 0] for program in self}
+        for program, currency, state, count, amount in groups:
+            totals[program.id][0] += count
+            if state == "settled" and currency == program.currency_id:
+                totals[program.id][1] += amount
+        for program in self:
+            program.confirmed_claim_count, program.settled_claim_amount = totals[program.id]
 
     @api.constrains("governance_state", "principal_id", "mou_number")
     def _check_fmcg_promo_requirements(self):
@@ -197,6 +222,6 @@ class LoyaltyProgram(models.Model):
             "type": "ir.actions.act_window",
             "res_model": "sale.order.line",
             "view_mode": "list,pivot,form",
-            "domain": [("promo_program_id", "=", self.id), ("order_id.state", "in", ["sale", "done"])],
+            "domain": [("promo_reporting_program_id", "=", self.id), ("order_id.state", "in", ["sale", "done"])],
             "context": {"create": False},
         }

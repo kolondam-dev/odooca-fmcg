@@ -1,0 +1,49 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo 19\n"
+"Language: id\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. module: id_promo_governance
+#: model:ir.actions.act_window,name:id_promo_governance.action_promo_monitor
+#: model:ir.ui.menu,name:id_promo_governance.menu_promo_monitor
+msgid "Promotion Monitoring"
+msgstr "Monitoring Promosi"
+
+#. module: id_promo_governance
+#: model:ir.actions.act_window,name:id_promo_governance.action_promo_claims
+#: model:ir.ui.menu,name:id_promo_governance.menu_promo_claim_processing
+msgid "Process Principal Claims"
+msgstr "Proses Klaim Prinsipal"
+
+#. module: id_promo_governance
+#: model:ir.actions.act_window,name:id_promo_governance.action_promo_discount_report
+#: model:ir.ui.menu,name:id_promo_governance.menu_promo_discount_report
+msgid "Promotion and Discount Report"
+msgstr "Laporan Promosi dan Diskon"
+
+#. module: id_promo_governance
+#: model_terms:ir.ui.view,arch_db:id_promo_governance.view_promo_claim_form
+msgid "Load Eligible Sales Lines"
+msgstr "Muat Baris Penjualan yang Memenuhi Syarat"
+
+#. module: id_promo_governance
+#: model_terms:ir.ui.view,arch_db:id_promo_governance.view_promo_claim_form
+msgid "Record Submission"
+msgstr "Catat Pengajuan"
+
+#. module: id_promo_governance
+#: model_terms:ir.ui.view,arch_db:id_promo_governance.view_promo_claim_form
+msgid "Record Principal Approval"
+msgstr "Catat Persetujuan Prinsipal"
+
+#. module: id_promo_governance
+#: model_terms:ir.ui.view,arch_db:id_promo_governance.view_promo_claim_form
+msgid "Record Principal Rejection"
+msgstr "Catat Penolakan Prinsipal"
+
+#. module: id_promo_governance
+#: model_terms:ir.ui.view,arch_db:id_promo_governance.view_promo_claim_form
+msgid "Record Settlement"
+msgstr "Catat Penyelesaian Klaim"

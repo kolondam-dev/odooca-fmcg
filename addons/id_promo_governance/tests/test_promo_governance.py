@@ -1,3 +1,7 @@
+from base64 import b64encode
+
+from odoo import fields
+from odoo.exceptions import AccessError, UserError
 from odoo.tests.common import TransactionCase
 
 
@@ -95,3 +99,54 @@ class TestPromoGovernance(TransactionCase):
         line._compute_promo_claim_amount()
         self.assertAlmostEqual(line.promo_claim_amount, 5000.0, places=2)
 
+
+    def test_claim_submission_freezes_values_and_releases_rejected_allocation(self):
+        self.program.company_id = self.env.company
+        partner = self.env["res.partner"].create({"name": "Claim outlet"})
+        product = self.env["product.product"].create({"name": "Claim product"})
+        order = self.env["sale.order"].create({
+            "partner_id": partner.id, "date_order": "2026-09-02 02:00:00",
+        })
+        self.program.currency_id = order.currency_id
+        line = self.env["sale.order.line"].create({
+            "order_id": order.id, "product_id": product.id, "price_unit": 10000,
+            "discount": 10, "product_uom_qty": 1, "promo_program_id": self.program.id,
+        })
+        order.state = "sale"
+        manager = self.env["res.users"].create({
+            "name": "Promo claim manager", "login": "promo_claim_manager",
+            "group_ids": [fields.Command.set(self.env.ref("sales_team.group_sale_manager").ids)],
+        })
+        model = self.env["id.promo.claim"].with_user(manager)
+        values = {
+            "program_id": self.program.id, "currency_id": order.currency_id.id,
+            "date_from": "2026-09-02", "date_to": "2026-09-02",
+            "submission_reference": "CLAIM-RECEIPT",
+        }
+        first = model.create(values)
+        first.action_load_sales_lines()
+        self.assertEqual(first.source_line_ids, line)
+        with self.assertRaises(UserError):
+            first.action_submit()
+        first.supporting_document = b64encode(b"Fixture claim packet")
+        first.action_submit()
+        self.assertEqual(first.total_amount, 1000)
+        self.assertEqual(first.agreement_reference, self.program.mou_number)
+        second = model.create({**values, "source_line_ids": [fields.Command.set(line.ids)],
+                               "supporting_document": first.supporting_document})
+        with self.assertRaises(UserError):
+            second.action_submit()
+        first.action_reject()
+        self.assertEqual(first.allocation_ids.source_line_id, line)
+        second.action_submit()
+        self.program.budget_source = "joint"
+        self.assertEqual(second.total_amount, 1000)
+        with self.assertRaises(AccessError):
+            second.write({"state": "settled"})
+        second.action_approve()
+        second.write({"settlement_reference": "BANK-REF", "settlement_date": "2026-09-15"})
+        second.action_settle()
+        self.assertEqual(second.state, "settled")
+        self.program.invalidate_recordset()
+        self.assertEqual(self.program.confirmed_claim_count, 1)
+        self.assertEqual(self.program.settled_claim_amount, 1000)
