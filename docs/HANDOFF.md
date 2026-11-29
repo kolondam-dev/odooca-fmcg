@@ -1,3 +1,9 @@
+## 2026-11-29T14:14:05+07:00 — PR #218: tindak lanjut review approval dan klaim (Codex)
+
+- [F] Atribusi keputusan diisi melalui aksi persetujuan. Tier yang telah memiliki aktor keputusan dilindungi dari edit biasa. Pemilih manual klaim memakai domain yang sama dengan tombol muat, termasuk periode WITA dan pengecualian klaim aktif.
+- Dampak test **TAMBAH**. Tes ORM memeriksa menu riwayat sebagai Supervisor dan Manager, perlindungan tier standar, serta filter periode dan pelepasan alokasi klaim. Perubahan addon memicu suite instalasi dan upgrade.
+- [BU] Runtime Odoo dan CI commit perbaikan menunggu. PR tetap draft.
+
 ## 2026-11-29 — Approval personal, workflow, dan operasional promo (ChatGPT-ABSENSI)
 
 - [F] Persetujuan Saya menampilkan antrean aktif dan riwayat keputusan per akun. Workflow memakai kategori dan tier yang sudah ada, dengan rentang opsi, penugasan ketat, serta kebijakan berhenti atau meneruskan penolakan. Pengajuan berjalan menyimpan kebijakannya.

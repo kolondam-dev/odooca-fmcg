@@ -371,7 +371,7 @@ class FmcgApprovalRequest(models.Model):
             if not current_line:
                 raise UserError("Tidak ditemukan tahapan persetujuan aktif untuk diproses.")
 
-            current_line.with_env(rec._decision_writer().env).write({
+            current_line.sudo().write({
                 "state": "approved",
                 "actual_approver_id": self.env.user.id,
                 "action_date": fields.Datetime.now(),
@@ -413,7 +413,7 @@ class FmcgApprovalRequest(models.Model):
                 lambda line: line.tier_sequence == rec.current_tier_sequence and line.state == "pending"
             )
             if current_line:
-                current_line.with_env(rec._decision_writer().env).write({
+                current_line.sudo().write({
                     "state": "rejected",
                     "actual_approver_id": self.env.user.id,
                     "action_date": fields.Datetime.now(),
@@ -471,6 +471,9 @@ class FmcgApprovalRequestLine(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         if not self.env.su:
+            if any({"actual_approver_id", "action_date"}.intersection(vals) for vals in vals_list):
+                raise AccessError("Attribution is recorded by the approval action.")
+            vals_list = [dict(vals, actual_approver_id=False, action_date=False) for vals in vals_list]
             default_request = self.default_get(["request_id"]).get("request_id")
             requests = self.env["fmcg.approval.request"].browse([
                 vals.get("request_id", default_request) for vals in vals_list
@@ -482,14 +485,18 @@ class FmcgApprovalRequestLine(models.Model):
 
     def write(self, vals):
         if not self.env.su:
+            if {"actual_approver_id", "action_date"}.intersection(vals) or self.actual_approver_id:
+                raise AccessError("Recorded approval decisions cannot be edited.")
             request = self.env["fmcg.approval.request"].browse(vals.get("request_id") or [])
             if any(item._server_owned_category() for item in self.request_id | request):
                 raise AccessError("Keputusan tier komersial harus melalui action persetujuan.")
         return super().write(vals)
 
     def unlink(self):
-        if not self.env.su and any(request._server_owned_category() for request in self.request_id):
-            raise AccessError("Riwayat tier komersial tidak dapat dihapus.")
+        if not self.env.su and (
+            self.actual_approver_id or any(request._server_owned_category() for request in self.request_id)
+        ):
+            raise AccessError("Recorded approval tiers cannot be deleted.")
         return super().unlink()
 
     tier_sequence = fields.Integer(string="Tingkat (Tier)", default=1, required=True)
@@ -502,8 +509,8 @@ class FmcgApprovalRequestLine(models.Model):
     ], string="Tipe Approver", default="group")
     group_id = fields.Many2one("res.groups", string="Grup Wewenang")
     user_id = fields.Many2one("res.users", string="Pengguna Ditunjuk")
-    actual_approver_id = fields.Many2one("res.users", string="Disetujui/Ditolak Oleh")
-    action_date = fields.Datetime(string="Waktu Aksi")
+    actual_approver_id = fields.Many2one("res.users", string="Disetujui/Ditolak Oleh", copy=False)
+    action_date = fields.Datetime(string="Waktu Aksi", copy=False)
     state = fields.Selection([
         ("waiting", "Menunggu Giliran"),
         ("pending", "Menunggu Persetujuan"),

@@ -124,8 +124,13 @@ class TestPromoGovernance(TransactionCase):
             "submission_reference": "CLAIM-RECEIPT",
         }
         first = model.create(values)
+        sales_lines = self.env["sale.order.line"].with_user(manager)
+        first.write({"date_from": "2026-09-01", "date_to": "2026-09-01"})
+        self.assertNotIn(line, sales_lines.search(first.source_line_domain))
+        first.write({"date_from": "2026-09-02", "date_to": "2026-09-02"})
         first.action_load_sales_lines()
         self.assertEqual(first.source_line_ids, line)
+        self.assertEqual(sales_lines.search(first.source_line_domain), line)
         with self.assertRaises(UserError):
             first.action_submit()
         first.supporting_document = b64encode(b"Fixture claim packet")
@@ -134,10 +139,12 @@ class TestPromoGovernance(TransactionCase):
         self.assertEqual(first.agreement_reference, self.program.mou_number)
         second = model.create({**values, "source_line_ids": [fields.Command.set(line.ids)],
                                "supporting_document": first.supporting_document})
+        self.assertNotIn(line, sales_lines.search(second.source_line_domain))
         with self.assertRaises(UserError):
             second.action_submit()
         first.action_reject()
         self.assertEqual(first.allocation_ids.source_line_id, line)
+        self.assertIn(line, sales_lines.search(second.source_line_domain))
         second.action_submit()
         self.program.budget_source = "joint"
         self.assertEqual(second.total_amount, 1000)

@@ -1,6 +1,7 @@
 from odoo import fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests.common import TransactionCase, tagged
+from odoo.tools.safe_eval import safe_eval
 
 
 # Record rules installed by downstream modules require the complete registry.
@@ -781,6 +782,9 @@ class TestApprovalEngine(TransactionCase):
         req.with_user(self.user_mgr).action_approve(notes="Master data valid")
         self.assertEqual(prod_tmpl.fmcg_approval_state, "active")
         self.assertTrue(prod_tmpl.sale_ok)
+        self.assertEqual(req.line_ids[0].actual_approver_id, self.user_mgr)
+        with self.assertRaises(AccessError):
+            req.line_ids[0].with_user(self.user_mgr).write({"state": "rejected"})
 
     def test_05_rejection_workflow(self):
         """Penolakan pengajuan langsung membatalkan alur dan mengubah status ke rejected."""
@@ -841,6 +845,15 @@ class TestApprovalEngine(TransactionCase):
         self.assertEqual(request.line_ids[0].notes, "Require second-level review")
         request.with_user(self.user_mgr).action_approve()
         self.assertEqual((request.state, partner.credit_approval_state), ("approved", "approved"))
+
+        approved = self.env.ref("id_approval.action_my_approval_approved")
+        rejected = self.env.ref("id_approval.action_my_approval_rejected")
+        requests = self.env["fmcg.approval.request"]
+        for user, expected in ((self.user_spv, rejected), (self.user_mgr, approved)):
+            for menu in (approved, rejected):
+                domain = safe_eval(menu.domain, {"uid": user.id})
+                history = requests.with_user(user).search(domain)
+                self.assertEqual(request in history, menu == expected)
 
     def test_workflow_conditions_use_optional_maximum(self):
         category = self.env["fmcg.approval.category"].create({

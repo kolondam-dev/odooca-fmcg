@@ -87,8 +87,9 @@
                     </group>
                     <notebook>
                         <page string="Candidate Sales" invisible="state != 'draft'">
+                            <field name="source_line_domain" invisible="1"/>
                             <field name="source_line_ids" readonly="state != 'draft'"
-                                   domain="[('promo_reporting_program_id','=',program_id),('company_id','=',company_id),('currency_id','=',currency_id),('promo_claim_amount','>',0)]"
+                                   domain="source_line_domain"
                                    options="{'no_create': True}">
                                 <list>
                                     <field name="order_id"/>

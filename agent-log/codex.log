@@ -970,3 +970,9 @@
 - Konflik HANDOFF dan log selesai dengan mempertahankan entri kedua cabang.
 - Merge PR, deploy dan apply tetap HOLD.
 - Task managed by codex agent at 2026-11-28T19:29:21+07:00
+
+[2026-11-29T14:14:05+07:00] [INFO] PR #218: atribusi keputusan dan filter baris klaim
+- [F] Keputusan tier dicatat server. Pemilih manual dan tombol muat memakai domain klaim yang sama.
+- [F] Tambah pemeriksaan menu riwayat per akun dan domain klaim. Manifest serta sintaks Python/XML lulus.
+- [BU] Uji runtime Odoo dan CI commit perbaikan belum selesai.
+- Task managed by codex agent at 2026-11-29T14:14:05+07:00

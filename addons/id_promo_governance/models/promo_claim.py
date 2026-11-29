@@ -22,6 +22,7 @@ class PromoClaim(models.Model):
     date_from = fields.Date(required=True)
     date_to = fields.Date(required=True)
     source_line_ids = fields.Many2many("sale.order.line", string="Eligible Sales Lines", check_company=True)
+    source_line_domain = fields.Binary(compute="_compute_source_line_domain")
     allocation_ids = fields.One2many("id.promo.claim.line", "claim_id", readonly=True)
     agreement_reference = fields.Char(string="Agreement Reference", readonly=True)
     submission_reference = fields.Char(tracking=True)
@@ -83,6 +84,14 @@ class PromoClaim(models.Model):
     def action_load_sales_lines(self):
         self._lock("draft")
         self.source_line_ids = self.env["sale.order.line"].search(self._sales_domain())
+
+    @api.depends("company_id", "currency_id", "program_id", "date_from", "date_to")
+    def _compute_source_line_domain(self):
+        for claim in self:
+            if claim.date_from and claim.date_to and claim.date_from <= claim.date_to:
+                claim.source_line_domain = claim._sales_domain()
+            else:
+                claim.source_line_domain = [("id", "=", False)]
 
     def _sales_domain(self):
         self.ensure_one()
