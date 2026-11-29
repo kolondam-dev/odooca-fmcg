@@ -31,6 +31,7 @@ ONE_PENDING_PER_MOVE = "id_collection_receipt_line_one_pending_per_move"
 COMMAND_METHOD_INDEX = "id_collection_receipt_command_method"
 DESK_METHOD_INDEX = "id_collection_receipt_desk_method"
 DESK_TOKEN_INDEX = "id_collection_receipt_desk_token_primary"
+MUTATION_INDEX = "id_collection_receipt_mutation_ref"
 RECEIPT_CONSTRAINTS = {ONE_PER_SHEET_LINE, ONE_PENDING_PER_MOVE, COMMAND_METHOD_INDEX}
 
 
@@ -60,6 +61,9 @@ class CollectionReceipt(models.Model):
     exception = fields.Boolean(string="Pengecualian", readonly=True)
     cashier_id = fields.Many2one("res.users", string="Kasir", readonly=True)
     cashier_validated_at = fields.Datetime(string="Waktu Validasi Kasir", readonly=True)
+    verifier_id = fields.Many2one("res.users", string="Verifikator Finance", readonly=True)
+    verified_at = fields.Datetime(string="Waktu Verifikasi Finance", readonly=True)
+    mutation_reference = fields.Char(string="Referensi Mutasi Rekening", readonly=True)
     accountant_id = fields.Many2one("res.users", string="Accounting", readonly=True)
     accounting_at = fields.Datetime(string="Waktu Keputusan Accounting", readonly=True)
     reject_reason = fields.Char(string="Alasan Penolakan", readonly=True)
@@ -93,6 +97,13 @@ class CollectionReceipt(models.Model):
             "ON id_collection_receipt (desk_token) WHERE desk_token IS NOT NULL AND desk_primary"
         )
 
+        # Satu mutasi rekening hanya boleh membuktikan satu penerimaan aktif (per company, tanpa beda huruf).
+        self.env.cr.execute(
+            f"CREATE UNIQUE INDEX IF NOT EXISTS {MUTATION_INDEX} "
+            "ON id_collection_receipt (company_id, lower(mutation_reference)) "
+            "WHERE mutation_reference IS NOT NULL AND state IN ('finance_verified', 'accounting_validated')"
+        )
+
     @api.depends("line_ids.amount")
     def _compute_amount_total(self):
         for receipt in self:
@@ -105,7 +116,8 @@ class CollectionReceipt(models.Model):
     def _apply_validation(self, vals):
         """Seam internal transisi validasi kasir (8.11); tidak terjangkau RPC dan hanya kolom validasi."""
         allowed = {key: vals[key] for key in (
-            "state", "cashier_id", "cashier_validated_at", "accountant_id", "accounting_at", "reject_reason")
+            "state", "cashier_id", "cashier_validated_at", "verifier_id", "verified_at", "mutation_reference",
+            "accountant_id", "accounting_at", "reject_reason")
             if key in vals}
         return super().write(allowed)
 

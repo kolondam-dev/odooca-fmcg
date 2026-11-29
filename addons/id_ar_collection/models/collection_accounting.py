@@ -8,8 +8,14 @@ from datetime import timedelta
 
 from odoo import _, fields, models
 from odoo.exceptions import AccessError, UserError
+from psycopg2 import IntegrityError
 
 ACCOUNTING_GROUP = "id_ar_collection.group_ar_accounting"
+FINANCE_GROUP = "id_ar_collection.group_ar_finance"
+MUTATION_INDEX = "id_collection_receipt_mutation_ref"
+# Metode -> (state siap accounting, jenis jurnal yang diizinkan). Tunai: dihitung kasir, boleh jurnal kas atau bank
+# (setoran ke bank, perilaku #214). Transfer: mutasi diverifikasi finance, wajib jurnal bank.
+READY = {"cash": ("cashier_validated", ("cash", "bank")), "transfer": ("finance_verified", ("bank",))}
 OPEN_STATES = ("posted", "cashier_validated", "finance_verified", "instrument_registered")
 
 
@@ -68,10 +74,14 @@ class CollectionReceiptAccounting(models.Model):
             raise AccessError(_("Penerimaan tidak ditemukan."))
         receipt = self._lock_for_decision(receipt)
         sheet = receipt.sheet_id
-        if receipt.method != "cash" or receipt.state != "cashier_validated":
-            raise UserError(_("Hanya penerimaan tunai yang sudah divalidasi kasir yang dapat divalidasi accounting."))
-        if receipt.cashier_id == self.env.user:
-            raise UserError(_("Pemisahan tugas: kasir tidak boleh memvalidasi accounting atas penerimaannya sendiri."))
+        ready_state, journal_types = READY.get(receipt.method, (None, ()))
+        if ready_state is None or receipt.state != ready_state:
+            raise UserError(_(
+                "Hanya penerimaan tunai yang sudah dihitung kasir atau transfer yang sudah diverifikasi finance "
+                "yang dapat divalidasi accounting."))
+        if self.env.user in (receipt.cashier_id | receipt.verifier_id):
+            raise UserError(_("Pemisahan tugas: kasir/verifikator tidak boleh memvalidasi accounting atas "
+                              "penerimaan yang diprosesnya sendiri."))
         money_lines = receipt.line_ids.filtered(lambda line: line.amount > 0)
         for line in money_lines:
             if line.allocation_state != "allocated":
@@ -79,8 +89,8 @@ class CollectionReceiptAccounting(models.Model):
             if currency.compare_amounts(line.difference, 0.0):
                 raise UserError(_("Selisih kas pada faktur %s belum diselesaikan.", line.move_id.name))
         journal = self.env["account.journal"].sudo().browse(self._int(journal_id, "journal_id")).exists()
-        if not journal or journal.company_id != company or journal.type not in ("cash", "bank") or not journal.active:
-            raise UserError(_("Jurnal pembayaran harus jurnal kas/bank aktif milik perusahaan ini."))
+        if not journal or journal.company_id != company or journal.type not in journal_types or not journal.active:
+            raise UserError(_("Jurnal pembayaran harus jurnal %s aktif milik perusahaan ini.", "/".join(journal_types)))
         balances = self._read_balances(money_lines.move_id.ids, currency)
         for line in money_lines:  # saldo dibaca ulang di bawah lock: pelunasan lewat jalur lain tidak dilanggar
             balance = balances.get(line.move_id.id, 0.0)
@@ -107,6 +117,43 @@ class CollectionReceiptAccounting(models.Model):
         receipt._apply_validation({
             "state": "accounting_validated", "accountant_id": self.env.user.id, "accounting_at": fields.Datetime.now()})
         self.env.flush_all()
+        return True
+
+    def verify_transfer(self, mutation_reference, mutation_amount):
+        """Admin finance memverifikasi mutasi rekening perusahaan atas transfer `posted` (verifikasi telepon/WA
+        dengan toko tetap manual di luar sistem; hasilnya dicatat di sini). Nominal mutasi harus sama persis dengan
+        total penerimaan; selisih ditolak (tolak penerimaan, bukan selisih). Satu mutasi untuk satu penerimaan aktif.
+        """
+        if not self.env.user.has_group(FINANCE_GROUP):
+            raise AccessError(_("Hanya Admin Finance yang dapat memverifikasi mutasi transfer."))
+        if len(self) != 1:
+            raise UserError(_("Verifikasi dilakukan satu penerimaan per kali."))
+        reference = self._text(mutation_reference, "mutation_reference", 120, required=True)
+        if not reference:
+            raise UserError(_("Referensi mutasi rekening wajib diisi."))
+        amount = self._money(mutation_amount, "mutation_amount", self.env.user.company_id.currency_id)
+        company = self.env.user.company_id
+        receipt = self.sudo()
+        if receipt.company_id != company:
+            raise AccessError(_("Penerimaan tidak ditemukan."))
+        receipt = self._lock_for_decision(receipt)
+        if receipt.method != "transfer" or receipt.state != "posted":
+            raise UserError(_("Hanya penerimaan transfer berstatus posted yang dapat diverifikasi finance."))
+        if company.currency_id.compare_amounts(amount, receipt.amount_total):
+            raise UserError(_("Nominal mutasi tidak sama dengan total penerimaan; tolak penerimaan bila tidak sesuai."))
+        self.env.cr.execute(
+            "UPDATE id_collection_sheet SET write_date = (NOW() AT TIME ZONE 'UTC') WHERE id = %s",
+            (receipt.sheet_id.id,))
+        try:
+            with self.env.cr.savepoint():
+                receipt._apply_validation({
+                    "state": "finance_verified", "verifier_id": self.env.user.id,
+                    "verified_at": fields.Datetime.now(), "mutation_reference": reference})
+                self.env.flush_all()
+        except IntegrityError as error:
+            if MUTATION_INDEX not in str(error):
+                raise
+            raise UserError(_("Referensi mutasi %s sudah dipakai penerimaan lain.", reference)) from error
         return True
 
     def reject_receipt(self, reason):
