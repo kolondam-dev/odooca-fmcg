@@ -970,3 +970,22 @@
 - Konflik HANDOFF dan log selesai dengan mempertahankan entri kedua cabang.
 - Merge PR, deploy dan apply tetap HOLD.
 - Task managed by codex agent at 2026-11-28T19:29:21+07:00
+
+[2026-11-29T06:57:38+07:00] [INFO] PR213 merge-SHA rehearsal read-only preflight HOLD
+- [F] main merge 67732152 loader a38c09b5, pilot deployment b81ab84d uses f66e4cc / loader 290c09d4. Post-Code-04 durable DB dump d2a19118 and filestore e72b5862 still present; old probe filestore 1198 files, not fresh restore. Detailed gate in docs/reviews/PR213_REHEARSAL_PREFLIGHT_20261129.md.
+- [BU] New isolated paired restore, matching SHA dry-run, zero default/catalog tax deltas, July freeze and new-transaction/local payload control pending. Seven chart account dispositions await Finance. Impact TAMBAH; clone re-apply/deploy/demo HOLD.
+- Task managed by codex at 2026-11-29T06:57:38+07:00
+
+[2026-11-29T07:57:01+07:00] [INFO] PR213 paired restore and exact merge-SHA disposable dry-run PASS
+- [F] New DB pr213_restore_probe_20261129 restored from post-Code-04 durable dump; distinct filestore all 1198 files SHA256 match archive; 2056 attachment rows / 1198 paths match SHA1 and file size. Restored business 6ff331e1 and config bd4fcedf digests match baseline.
+- [F] SHA 67732152 isolated loader a38c09b5 verifier eed4cd62 and frozen manifest 0d4bfcf5 verified. Preflight/dry-run plans PO16 SO1240 delivery1240 invoice1240 AR1202 AP1 OPEX48, conflicts/skips zero. Open-tx company tax default 1->1, catalog 0/209 products and 0/199 templates changed, precisely seven rehearsal-approved accounts projected and rolled back. Local native TrxCode 04; new invoice without explicit tax inherits catalog/default 1. Fresh Odoo sessions after rollback match baseline digests/chart. Impact TAMBAH.
+- [BU] Apply clone not authorized; post-apply inventory/returns/Coretax/AR/AP/replay/recovery pending; live chart mapping still requires Finance. July frozen; deploy/clone/live/demo apply HOLD. Private proof described in docs/reviews/PR213_REHEARSAL_PREFLIGHT_20261129.md.
+- Task managed by codex at 2026-11-29T07:57:01+07:00
+
+[2026-11-29T09:58:54+07:00] [INFO] PR213 apply resmi gagal-closed di guard AP; perbaikan + diagnostik rollback-only
+- Apply SHA 67732152 pada pr213_restore_probe_20261129 berhenti di PreflightContinuityError: jurnal BNK1 diharapkan ke akun 101401. APPLY_ROLLBACK=YES, nol commit. Di semua DB pilot BNK1 memakai 11120001 dan 101401 tidak ada; guard 101401 dari c49cbb28 hanya diuji dengan mock. Readback pasca-rollback: digest 6ff331e1, 127 akun, 0 PAY-AP-05, bill Unilever not_paid 2899971200.00.
+- Perbaikan: loader me-resolve jurnal BNK1 dan memvalidasi default account aktif/company/asset_cash serta mencatat ap_bank; verifier memakai aturan sama; allowlist eksplisit FMCG_AUTHORIZED_DISPOSABLE_DBS setelah filter kata terlarang. ruff PASS, 95 tes + 9 subtests PASS.
+- Diagnostik rollback-only: apply 16/1240/1240/47/1240/1202/1/48, digest 390f78dc, replay zero drift, ROLLBACK=YES. PASS pajak 0,11, AR per invoice, 47 retur, 1240 payload Coretax, AP bank, dispatch/lot. FAIL absolut: stok +15000 karton / 3678580000, AP 394350000, valuation 73423400.
+- Analisis: 150 quant tanpa lot (tepat 100 karton/SKU) sudah ada identik di pr110_rehearsal_20261127 dan pr110_restore_probe_20261127; GL 113000 baseline hanya menilai quant ber-lot. 30 bill OPEX Juli (394350000) tetap di 21100010, bill Agustus di 211000. Ketiganya delta baseline, bukan gerakan apply.
+- Dampak test TAMBAH: perlu test oracle yang memisahkan delta baseline dari gerakan apply sebelum apply ter-commit. Otorisasi SHA baru, keputusan Finance atas lapisan 15000 karton/dua akun payable/73423400, audit pasca-commit dan recovery menunggu. Juli freeze; deploy, apply live/demo, chart live HOLD. Rincian: docs/reviews/PR213_REHEARSAL_PREFLIGHT_20261129.md.
+- Task managed by codex agent at 2026-11-29T09:58:54+07:00

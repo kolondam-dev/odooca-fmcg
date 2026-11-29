@@ -9,10 +9,12 @@ Validates:
 
 from decimal import Decimal
 from pathlib import Path
+import os
 import shutil
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 from scripts.ops.load_period_pack import (
     GenericPeriodPackLoader,
@@ -28,6 +30,7 @@ from scripts.ops.verify_disposable_period_pack import (
     _check_ar_invoice_residuals,
     _source_ar_residuals,
     assert_disposable_database,
+    assert_disposable_database_name,
     audit_period_database,
     run_period_pack_fault_injection_probes,
 )
@@ -400,22 +403,41 @@ class TestGenericPeriodPackLoaderOffline(unittest.TestCase):
             loader.evaluate_dry_run()
         self.assertIn("Drift detected on existing SO-202608-0001", str(ctx.exception))
 
-    def test_ap_bank_resolution_fails_closed(self):
+    def test_ap_bank_resolution_validates_journal_liquidity_account(self):
         row = {"ap_payment_id": "PAY-TEST", "bank_source": "Bank Mandiri Rekening Operasional"}
+        account = MockRecord(
+            id=8, code="11120001", account_type="asset_cash", active=True, company_ids=[1],
+        )
         bank = MockRecord(
-            id=1, company_id=1, type="bank", code="BNK1", default_account_id=MockRecord(id=8, code="101401"),
+            id=1, company_id=1, type="bank", code="BNK1", default_account_id=account,
         )
         loader = GenericPeriodPackLoader(env=MockEnv({"account.journal": MockModel(records=[bank])}),
                                          pack_dir=AUG_PACK_DIR, dry_run=False)
         loader.company = MockRecord(id=1)
         self.assertIs(loader._resolve_ap_bank_journal(row), bank)
+        self.assertEqual(loader.ap_bank_evidence["account_code"], "11120001")
         with self.assertRaisesRegex(PreflightContinuityError, "unmapped bank source"):
             loader._resolve_ap_bank_journal({**row, "bank_source": ""})
-        wrong = MockRecord(id=2, company_id=1, type="bank", code="BNK1",
-                           default_account_id=MockRecord(id=9, code="101402"))
-        for candidates in ([], [bank, bank], [wrong]):
+        duplicate = MockRecord(id=2, company_id=1, type="bank", code="BNK1", default_account_id=account)
+        for candidates in ([], [bank, duplicate]):
             loader.env = MockEnv({"account.journal": MockModel(records=candidates)})
-            with self.assertRaisesRegex(PreflightContinuityError, "expected one company bank journal"):
+            with self.assertRaisesRegex(PreflightContinuityError, "exactly one company bank journal"):
+                loader._resolve_ap_bank_journal(row)
+
+        invalid_accounts = [
+            (None, "no default liquidity account"),
+            (MockRecord(id=9, code="11120004", account_type="asset_current", active=True,
+                        company_ids=[1]), "not a bank/cash"),
+            (MockRecord(id=10, code="11120001", account_type="asset_cash", active=False,
+                        company_ids=[1]), "archived"),
+            (MockRecord(id=11, code="11120001", account_type="asset_cash", active=True,
+                        company_ids=[2]), "does not belong"),
+        ]
+        for bad_account, message in invalid_accounts:
+            loader.env = MockEnv({"account.journal": MockModel(records=[MockRecord(
+                id=1, company_id=1, type="bank", code="BNK1", default_account_id=bad_account,
+            )])})
+            with self.assertRaisesRegex(PreflightContinuityError, message):
                 loader._resolve_ap_bank_journal(row)
 
     def test_ap_payment_settles_july_unilever_bill(self):
@@ -432,8 +454,11 @@ class TestGenericPeriodPackLoaderOffline(unittest.TestCase):
             ref="PO-2026-06-05",
             partner_id=mock_partner_unilever,
         )
+        mock_bank_account = MockRecord(
+            id=90, code="11120001", account_type="asset_cash", active=True, company_ids=[1],
+        )
         mock_journal_bank = MockRecord(
-            id=5, company_id=1, type="bank", code="BNK1", default_account_id=MockRecord(id=90, code="101401"),
+            id=5, company_id=1, type="bank", code="BNK1", default_account_id=mock_bank_account,
         )
         mock_journal_misc = MockRecord(id=6, company_id=1, type="general", code="MISC")
 
@@ -490,6 +515,21 @@ class TestPeriodPackDisposableRuntimeVerification(unittest.TestCase):
             with self.assertRaises(RuntimeError) as ctx:
                 assert_disposable_database(mock_env)
             self.assertIn("SAFETY-ABORT", str(ctx.exception))
+
+    def test_safety_guard_accepts_explicitly_authorized_probe_database(self):
+        db_name = "pr213_restore_probe_20261129"
+        with self.assertRaises(RuntimeError):
+            assert_disposable_database_name(db_name)
+        with mock.patch.dict(
+            os.environ, {"FMCG_AUTHORIZED_DISPOSABLE_DBS": f"other_db, {db_name}"}
+        ):
+            self.assertEqual(assert_disposable_database_name(db_name), db_name)
+        with mock.patch.dict(
+            os.environ, {"FMCG_AUTHORIZED_DISPOSABLE_DBS": "railway_probe"}
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                assert_disposable_database_name("railway_probe")
+            self.assertIn("forbidden word", str(ctx.exception))
 
     def test_safety_guard_accepts_disposable_databases(self):
         allowed_names = [
@@ -631,8 +671,11 @@ class TestPeriodPackDisposableRuntimeVerification(unittest.TestCase):
             ref="PO-2026-06-05",
             partner_id=mock_partner_unilever,
         )
+        mock_bank_account = MockRecord(
+            id=90, code="11120001", account_type="asset_cash", active=True, company_ids=[1],
+        )
         mock_journal_bank = MockRecord(
-            id=5, company_id=1, type="bank", code="BNK1", default_account_id=MockRecord(id=90, code="101401"),
+            id=5, company_id=1, type="bank", code="BNK1", default_account_id=mock_bank_account,
         )
         mock_models = {
             "res.company": MockModel(records=[mock_company]),
@@ -750,8 +793,11 @@ class TestPeriodPackDisposableRuntimeVerification(unittest.TestCase):
             ref="PO-2026-06-050",  # Decoy! Should NOT match PO-2026-06-05
             partner_id=mock_partner_unilever,
         )
+        mock_bank_account = MockRecord(
+            id=90, code="11120001", account_type="asset_cash", active=True, company_ids=[1],
+        )
         mock_journal_bank = MockRecord(
-            id=5, company_id=1, type="bank", code="BNK1", default_account_id=MockRecord(id=90, code="101401"),
+            id=5, company_id=1, type="bank", code="BNK1", default_account_id=mock_bank_account,
         )
         mock_models = {
             "res.company": MockModel(records=[mock_company]),
@@ -791,8 +837,11 @@ class TestPeriodPackDisposableRuntimeVerification(unittest.TestCase):
             ref="PO-2026-06-05",
             partner_id=mock_partner_unilever,
         )
+        mock_bank_account = MockRecord(
+            id=90, code="11120001", account_type="asset_cash", active=True, company_ids=[1],
+        )
         mock_journal_bank = MockRecord(
-            id=5, company_id=1, type="bank", code="BNK1", default_account_id=MockRecord(id=90, code="101401"),
+            id=5, company_id=1, type="bank", code="BNK1", default_account_id=mock_bank_account,
         )
         mock_models = {
             "res.company": MockModel(records=[mock_company]),

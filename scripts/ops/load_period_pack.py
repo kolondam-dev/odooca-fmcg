@@ -359,8 +359,12 @@ class PeriodPackReader:
         return self.read_csv("opex.csv")
 
 
-# Frozen synthetic register label -> company-local journal and bank GL codes.
-AP_BANK_SOURCE_ACCOUNTS = {"Bank Mandiri Rekening Operasional": ("BNK1", "101401")}
+# Frozen synthetic register label -> company-local bank journal code.
+# The GL account is resolved from the journal configuration instead of a hardcoded
+# code, because the live, demo and disposable charts use different bank account
+# codes (e.g. 11120001) while the pack only carries a free-text bank label.
+AP_BANK_SOURCE_JOURNALS = {"Bank Mandiri Rekening Operasional": "BNK1"}
+AP_BANK_ACCOUNT_TYPE = "asset_cash"
 
 OPEX_CATEGORY_ACCOUNT_MAP = {
     "Logistik Rutin": "610100",
@@ -1815,6 +1819,7 @@ class GenericPeriodPackLoader:
             results["ap_reconciled"] += self._apply_ap_payments(phases["ap"])
             results["opex_processed"] += self._apply_opex(phases["opex"])
 
+        results["ap_bank"] = getattr(self, "ap_bank_evidence", None)
         _logger.info(f"=== Finished Applying Period Pack {self.manifest.period} ===")
         return results
 
@@ -3748,19 +3753,50 @@ class GenericPeriodPackLoader:
 
     def _resolve_ap_bank_journal(self, row):
         source = row.get("bank_source")
-        mapping = AP_BANK_SOURCE_ACCOUNTS.get(source)
-        if not mapping:
+        code = AP_BANK_SOURCE_JOURNALS.get(source)
+        if not code:
             raise PreflightContinuityError(f"AP payment {row['ap_payment_id']}: unmapped bank source {source!r}.")
-        code, account_code = mapping
         journals = self.env["account.journal"].sudo().search([
             ("company_id", "=", self.company.id), ("type", "=", "bank"), ("code", "=", code),
         ], limit=2)
-        if (len(journals) != 1 or not journals[0].default_account_id
-                or journals[0].default_account_id.with_company(self.company).code != account_code):
+        if len(journals) != 1:
             raise PreflightContinuityError(
-                f"AP payment {row['ap_payment_id']}: expected one company bank journal {code} linked to account {account_code}."
+                f"AP payment {row['ap_payment_id']}: expected exactly one company bank journal {code}, "
+                f"found {len(journals)}."
             )
-        return journals[0]
+        journal = journals[0]
+        account = journal.default_account_id
+        if not account:
+            raise PreflightContinuityError(
+                f"AP payment {row['ap_payment_id']}: bank journal {code} has no default liquidity account."
+            )
+        account = account.with_company(self.company)
+        account_code = getattr(account, "code", None)
+        account_type = getattr(account, "account_type", None)
+        if account_type != AP_BANK_ACCOUNT_TYPE:
+            raise PreflightContinuityError(
+                f"AP payment {row['ap_payment_id']}: bank journal {code} default account "
+                f"{account_code!r} is not a bank/cash ({AP_BANK_ACCOUNT_TYPE}) account."
+            )
+        if not getattr(account, "active", True):
+            raise PreflightContinuityError(
+                f"AP payment {row['ap_payment_id']}: bank journal {code} default account "
+                f"{account_code!r} is archived."
+            )
+        company_ids = getattr(account, "company_ids", None)
+        if company_ids is not None:
+            ids = [getattr(company, "id", company) for company in company_ids]
+            if ids and self.company.id not in ids:
+                raise PreflightContinuityError(
+                    f"AP payment {row['ap_payment_id']}: bank journal {code} default account "
+                    f"{account_code!r} does not belong to company {self.company.id}."
+                )
+        self.ap_bank_evidence = {
+            "journal": code,
+            "account_code": account_code,
+            "account_type": account_type,
+        }
+        return journal
 
     def _apply_ap_payments(self, ap_payments=None) -> int:
         """Reconcile vendor payments against existing vendor bills (e.g. July Unilever bill)."""

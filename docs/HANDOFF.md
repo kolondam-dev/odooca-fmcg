@@ -1,7 +1,26 @@
+## 2026-11-29T09:58:54+07:00 - Codex - PR213 apply resmi gagal-closed di guard AP; HOLD
+
+**Bukti [F]:** Apply resmi SHA `67732152` pada `pr213_restore_probe_20261129` berhenti di `PreflightContinuityError` (jurnal `BNK1` diharapkan ke akun `101401`); `APPLY_ROLLBACK=YES`, nol commit. Di semua DB pilot `BNK1` memakai `11120001` dan `101401` tidak ada; guard `101401` berasal dari `c49cbb28` dan hanya diuji dengan mock. Readback pasca-rollback: digest `6ff331e1...`, 127 akun, 0 `PAY-AP-05`, bill Unilever `not_paid` `2899971200.00`.
+**Perbaikan [F]:** Loader me-resolve jurnal `BNK1` dan memvalidasi default account aktif/company/`asset_cash`, mencatat `ap_bank`; verifier memakai aturan sama; allowlist eksplisit `FMCG_AUTHORIZED_DISPOSABLE_DBS` setelah filter kata terlarang. `ruff` PASS, 95 tes + 9 subtests PASS.
+**Diagnostik rollback-only [F]:** Apply 16/1240/1240/47/1240/1202/1/48, digest `390f78dc...`, replay zero drift, `ROLLBACK=YES`. PASS: pajak 0,11; AR per invoice; 47 retur; 1.240 payload Coretax; AP bank; dispatch/lot. FAIL absolut: stok `+15000` karton / `3678580000`, AP `394350000`, valuation `73423400`.
+**Analisis [F]:** 150 quant tanpa lot (tepat 100 karton/SKU) sudah ada identik di `pr110_rehearsal_20261127` dan `pr110_restore_probe_20261127`; GL `113000` baseline hanya menilai quant ber-lot. 30 bill OPEX Juli (`394350000`) tetap di `21100010`, bill Agustus di `211000`. Ketiganya delta baseline, bukan gerakan apply.
+**Dampak test TAMBAH [BU]:** Perlu test oracle yang memisahkan delta baseline dari gerakan apply sebelum apply ter-commit. Otorisasi SHA baru, keputusan Finance atas lapisan 15.000 karton/dua akun payable/`73423400`, audit pasca-commit dan recovery masih menunggu. Juli freeze; deploy, apply live/demo, dan chart live HOLD. Rincian: `docs/reviews/PR213_REHEARSAL_PREFLIGHT_20261129.md`.
+**Signature:** task managed by codex at 2026-11-29T09:58:54+07:00
+
+## 2026-11-29T07:57:01+07:00 — Codex — Restore pasangan + dry-run SHA merge PASS, apply HOLD
+**Bukti [F]:** DB disposable baru `pr213_restore_probe_20261129` dan filestore dipulihkan berpasangan dari backup pasca-Kode-04; 1.198/1.198 berkas cocok SHA-256; 2.056 baris attachment cocok SHA-1 dan ukuran DB. Digest bisnis `6ff331e1…` dan konfigurasi `bd4fcedf…` cocok baseline. Loader `a38c09b5…` dan verifier `eed4cd62…` dimuat dari salinan terisolasi commit `67732152`, manifest `0d4bfcf5…`. Preflight/dry-run PASS, 0 konflik, default 1→1, pajak katalog 0/209 produk dan 0/199 template berubah, tepat tujuh akun rehearsal-only diproyeksikan. Kontrol transaksi baru tetap pajak 1; payload lokal eksplisit Kode 04 `TrxCode=04`. Rollback eksplisit dan digest sesi baru MATCH. Rincian: `docs/reviews/PR213_REHEARSAL_PREFLIGHT_20261129.md`.
+**Dampak test TAMBAH [F]:** Runtime restore DB/filestore, katalog 408 baris, kontrol native, rollback/fresh session menutup gate prarehearsal. [BU] Audit stok/retur/Coretax seluruh pack/AR/AP/replay/recovery menunggu otorisasi apply clone. Juli freeze; deploy, apply ulang clone, live/demo HOLD. Tujuh akun disetujui *hanya* untuk rehearsal; chart live menunggu Finance.
+**Signature:** task managed by codex at 2026-11-29T07:57:01+07:00
+
 ## 2026-11-28T19:29:21+07:00 — Integrasi main ke PR #213 (Codex-Cloud1)
 
 - [F] Integrasi main 5b216da. Konflik terbatas pada HANDOFF dan log Codex. Entri kedua cabang dipertahankan.
 - [BU] CI dan F4 pada SHA integrasi menunggu. Merge PR, deploy, dan apply tetap HOLD.
+
+## 2026-11-29T06:57:38+07:00 — Codex — PR #213 rehearsal preflight: SHA runtime berbeda, apply HOLD
+**Bukti [F]:** PR #213 merged `67732152`; loader git `a38c09b5…`, runtime pilot masih `f66e4cc` dengan loader `290c09d4…`; MANIFEST sama. Backup pasca-Kode-04 DB/filestore tetap di volume pilot dengan hash cocok catatan privat; filestore probe lama 1.198 berkas. Pemeriksaan ini **bukan** restore/dry-run baru. Rincian dan disposisi tujuh akun: `docs/reviews/PR213_REHEARSAL_PREFLIGHT_20261129.md`.
+**Dampak test TAMBAH [BU]:** Target baru terisolasi, restore pasangan dan digest, dry-run byte-identik pada SHA merge, delta pajak nol, kontrol transaksi baru dan payload lokal wajib sebelum keputusan apply. Finance belum menyetujui pemetaan tujuh akun. Juli freeze; clone re-apply/deploy/live/demo HOLD.
+**Signature:** task managed by codex at 2026-11-29T06:57:38+07:00
 
 ## 2026-11-28T17:06:37+07:00 — Codex — Oracle AR independen PR #213 lolos F4 dua DB
 **Bukti [F]:** Kandidat `5e545ab8b49f01e933be258fff3e81576f1aa421`: F4 46127916187 PASS, Full Regression Gate 46127916276 PASS exact-SHA. Kedua audit memeriksa 2.514 invoice per cutoff, 345 terbuka, residual sumber/DB `2.368.135.989,94`, mismatch 0; A zero drift PASS, B digest MATCH, fault injection PASS. Kontrol negatif memindahkan `PAY-AR-01753` ke invoice lain bernominal sama: saldo GL/total per akun tetap, ledger tieout 0 violation, oracle per-invoice 2 mismatch, digest rollback MATCH.

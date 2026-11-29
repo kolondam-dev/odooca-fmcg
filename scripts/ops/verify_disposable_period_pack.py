@@ -53,7 +53,8 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.ops.load_period_pack import (  # noqa: E402
-    AP_BANK_SOURCE_ACCOUNTS,
+    AP_BANK_ACCOUNT_TYPE,
+    AP_BANK_SOURCE_JOURNALS,
     GenericPeriodPackLoader,
     OPEX_CATEGORY_ACCOUNT_MAP,
     PeriodPackManifest,
@@ -394,6 +395,14 @@ def assert_disposable_database_name(db_name: str) -> str:
                 f"[SAFETY-ABORT] Target database '{db_name}' contains forbidden word '{f}'! "
                 "Execution aborted to protect operational integrity."
             )
+
+    authorized = {
+        name.strip()
+        for name in os.environ.get("FMCG_AUTHORIZED_DISPOSABLE_DBS", "").split(",")
+        if name.strip()
+    }
+    if db_name in authorized:
+        return db_name
 
     exact_allowed = {
         "fmcg_full_disposable",
@@ -802,11 +811,13 @@ def audit_period_ap_bank_sources(env, company, rows):
         ref = row["ap_payment_id"]
         payment = _find_payment(env["account.payment"], company.id, [ref], payment_type="outbound")
         journal = payment.journal_id if payment else None
-        expected = AP_BANK_SOURCE_ACCOUNTS.get(row.get("bank_source"))
+        expected_journal = AP_BANK_SOURCE_JOURNALS.get(row.get("bank_source"))
         account = journal.default_account_id.with_company(company) if journal and journal.default_account_id else None
         actual = (journal.code if journal else None, account.code if account else None)
         observed.append({"reference": ref, "journal_code": actual[0], "account_code": actual[1]})
-        if not journal or not expected or journal.company_id != company or journal.type != "bank" or actual != expected:
+        if (not journal or not expected_journal or journal.company_id != company or journal.type != "bank"
+                or journal.code != expected_journal or not account
+                or account.account_type != AP_BANK_ACCOUNT_TYPE or not account.active):
             mismatches.append(ref)
     return {"checked": len(rows), "mismatches": len(mismatches), "examples": mismatches[:5], "observed": observed}
 
