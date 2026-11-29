@@ -1,3 +1,7 @@
+## 2026-11-29 — [A] PR #220: sinkron main 96e79ac (claude-dev)
+
+- [F] Rebase di atas `96e79ac` (konflik hanya `docs/HANDOFF.md`, kedua sisi dipertahankan); planner `unknown` kosong. CI diulang pada SHA hasil sinkronisasi. Tanpa perubahan kode produksi. `collection_v2` tetap OFF.
+
 ## 2026-11-29T17:46:40+07:00 — PR #218: monitoring lintas mata uang (Codex)
 
 - [F] Jumlah baris SO terkonfirmasi pada ringkasan sama dengan detail. Jumlah baris dan klaim meliputi semua mata uang. Nominal diskon, potensi klaim, dan penyelesaian diberi label mata uang program. Detail menyediakan filter Mata Uang.
@@ -17,6 +21,13 @@
 - [F] Odoo disposable: instalasi kosong dan upgrade persisten diuji. Regresi upgrade mencatat 67 tes tanpa gagal/error. Smoke Chromium membuka tujuh halaman operasional. Ruff dan manifest lulus.
 - [A] Pemicu proses backend yang sudah terpasang tetap digunakan. Klaim penuh per baris SO, dengan keputusan prinsipal dan penyelesaian dicatat operator. Jurnal dan pembayaran mengikuti proses Finance.
 - [BU] CI dan review exact SHA menunggu. Tidak ada perubahan deployment.
+## 2026-11-29 — [A] PR #220: perbaikan HOLD assertion K39 (claude-dev)
+
+- [F] Tes verifikasi-menang-lalu-tolak kini membuktikan mutasi yang dilepas dapat memverifikasi penerimaan lain (SJP lain, perusahaan sama, huruf beda) di transaksi baru; tes tolak-menang kini juga menegaskan `verified_at` kosong. Tanpa perubahan kode produksi. `collection_v2` tetap OFF.
+
+## 2026-11-29 — [A] BE-20e: bukti konkurensi K38/K39 (claude-dev)
+
+- [F] Tes dua transaksi (tanpa perubahan kode produksi): validasi accounting vs rekonsiliasi native (penunggu diblokir, saldo dibaca ulang 600 < klaim 1000, ditolak, nol pembayaran, state tetap `cashier_validated`); verifikasi transfer vs tolak pada penerimaan yang sama, kedua urutan. Sisa K38: validasi vs pembatalan SJP. `collection_v2` tetap OFF.
 
 ## 2026-11-29 — [BU] BE-20e 3/n PR #219: perbaikan HOLD (claude-dev)
 
