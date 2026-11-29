@@ -41,7 +41,8 @@ class OutboxRecoveryFixtureTest {
                     val owner = session.login("staging.capture.1", requireNotNull(args.getString("fixturePassword"))).id
                     check(dao.all(owner).isEmpty())
                     val (_, snapshot) = container.api.snapshot()
-                    check(snapshot.scope?.userId == owner)
+                    val scope = requireNotNull(snapshot.scope)
+                    check(scope.userId == owner)
                     val line = JSONObject().put("product_id", snapshot.products.single().id)
                         .put("qty", "1").put("uom", "carton")
                     val payload = JSONObject().put("outlet_id", snapshot.outlets.single().id)
@@ -55,12 +56,17 @@ class OutboxRecoveryFixtureTest {
                     check(queued.state == CommandState.QUEUED.name && queued.attempts == 1)
                     check(queued.payload == wire && queued.receiptReference == null)
                     JSONObject().put("wire_sha256", digest(wire)).put("state", queued.state).put("attempts", 1)
+                        .put("request", JSONObject(queued.payload)).put("user_id", scope.userId)
+                        .put("company_id", scope.companyId).put("business_date", scope.businessDate)
                 }
                 "recover" -> {
                     val queued = requireNotNull(dao.get(uuid))
                     check(queued.ownerId == session.ownerId && queued.attempts == 1)
                     check(queued.state in setOf(CommandState.QUEUED.name, CommandState.SENDING.name))
                     check(queued.receiptReference == null)
+                    val (_, snapshot) = container.api.snapshot()
+                    val scope = requireNotNull(snapshot.scope)
+                    check(scope.userId == queued.ownerId)
                     // Advance at most to the persisted retry deadline. No payload or retry flag is rewritten.
                     val result = outbox.flush(queued.ownerId) { maxOf(System.currentTimeMillis(), queued.nextAttemptAtMs) }
                     check(result.sent == 1 && !result.retryLater && !result.authRequired)
@@ -71,7 +77,11 @@ class OutboxRecoveryFixtureTest {
                         check(it.matches(Regex("S[0-9]{1,16}")))
                     }
                     JSONObject().put("wire_sha256", digest(accepted.payload)).put("state", accepted.state)
-                        .put("attempts", 2).put("reference", reference)
+                        .put("attempts", 2).put("request", JSONObject(accepted.payload))
+                        .put("user_id", scope.userId).put("company_id", scope.companyId)
+                        .put("business_date", scope.businessDate).put("receipt", JSONObject()
+                            .put("client_uuid", uuid).put("status", accepted.state.lowercase())
+                            .put("reference", reference))
                 }
                 else -> error("Invalid recovery phase")
             }

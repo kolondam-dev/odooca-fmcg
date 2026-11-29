@@ -1,5 +1,6 @@
 """Loopback-only HTTPS gateway to the disposable Odoo container."""
 import argparse
+import hashlib
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ssl
@@ -41,7 +42,8 @@ class Handler(BaseHTTPRequestHandler):
         })
         upstream = HTTPConnection("127.0.0.1", self.server.odoo_port, timeout=20)
         try:
-            upstream.request(self.command, self.path, self.rfile.read(length), forwarded)
+            wire = self.rfile.read(length)
+            upstream.request(self.command, self.path, wire, forwarded)
             response = upstream.getresponse()
             content = response.read()
         except (OSError, TimeoutError):
@@ -55,9 +57,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header(key, value)
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
-        if self.path == "/api/v1/sync/commands" and response.status == 200:
+        if self.path == "/api/v1/sync/commands" and self.server.audit_lost_receipt:
             with self.server.fault_lock:
-                if self.server.drop_first_command_receipt:
+                print(f"command_http={response.status} wire_sha256={hashlib.sha256(wire).hexdigest()}", flush=True)
+                if response.status == 200 and self.server.drop_first_command_receipt:
                     self.server.drop_first_command_receipt = False
                     # The upstream transaction has returned its body. Close downstream with the
                     # advertised Content-Length still pending, so the caller loses the receipt.
@@ -81,6 +84,7 @@ def main():
     with ThreadingHTTPServer(("127.0.0.1", 18443), Handler) as server:
         server.odoo_port = args.odoo_port
         server.session_probe = args.session_probe
+        server.audit_lost_receipt = args.drop_first_command_receipt
         server.drop_first_command_receipt = args.drop_first_command_receipt
         server.fault_lock = Lock()
         server.socket = tls.wrap_socket(server.socket, server_side=True)
