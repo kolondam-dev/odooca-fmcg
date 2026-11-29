@@ -762,3 +762,79 @@ class TestCollectionReceiptConcurrency(TransactionCase):
         self.assertEqual(rows[winner][0:2], ("finance_verified", ids["finances"][0]))
         self.assertEqual(rows[winner][3:], ("MUT-RACE", True))
         self.assertEqual(rows[loser], ("posted", None, None, None, True))  # kalah: tanpa metadata, tetap terproteksi
+
+    # ---- (i) bukti K38/K39: validasi vs rekonsiliasi native; verifikasi vs tolak -------------------------------
+    def test_accounting_validation_waits_for_native_reconcile_then_refuses_stale_balance(self):
+        db, ids = self._setup()
+        receipt_id = self._desk_receipt(db, ids)
+        cr_native = db.cursor()
+        cr_native.execute("SET LOCAL lock_timeout = '20s'")
+        env_native = api.Environment(cr_native, SUPERUSER_ID, {})
+        outcome = {}
+        try:
+            self.assertEqual(self._native_reconcile(env_native, ids, 400.0), 600.0)
+
+            def validate(env2):
+                self._validate(env2, ids, receipt_id)
+                env2.flush_all()
+
+            thread = self._run_in_thread(db, validate, outcome, ids["accountants"][0])
+            time.sleep(WAIT)
+            self.assertTrue(thread.is_alive(), "validasi harus menunggu rekonsiliasi native yang belum commit")
+            self._assert_blocked_by(db, outcome["pid"], cr_native._cnx.get_backend_pid())
+            cr_native.commit()
+        finally:
+            cr_native.close()
+        thread.join(JOIN)
+        self.assertFalse(thread.is_alive(), "menggantung" + self._hang_report(db, thread))
+        self.assertIsInstance(outcome.get("error"), UserError, outcome)  # saldo dibaca ulang: 600 < klaim 1000
+        self.assertEqual(self._accounting_state(db, ids, receipt_id), ("cashier_validated", 0, 600.0, 1))
+
+    def _race_transfer(self, first, first_uid_key, second, second_uid_key, expect_error):
+        """Satu penerimaan transfer `posted`; `first` ditahan, `second` menunggu di thread."""
+        db, ids = self._setup()
+        first_move = ids["moves"][0]
+        receipt_id = self._transfer_receipt_id(db, ids, ids["sheet"], first_move, ids["lines"][first_move], "TRF-RACE")
+        cr1 = db.cursor()
+        cr1.execute("SET LOCAL lock_timeout = '20s'")
+        env1 = api.Environment(cr1, ids[first_uid_key[0]][first_uid_key[1]], {})
+        outcome = {}
+        try:
+            first(env1, ids, receipt_id)
+            env1.flush_all()
+
+            def work(env2):
+                second(env2, ids, receipt_id)
+                env2.flush_all()
+
+            thread = self._run_in_thread(db, work, outcome, ids[second_uid_key[0]][second_uid_key[1]])
+            time.sleep(WAIT)
+            self.assertTrue(thread.is_alive(), "transaksi kedua harus menunggu yang belum commit")
+            self._assert_blocked_by(db, outcome["pid"], cr1._cnx.get_backend_pid())
+            cr1.commit()
+        finally:
+            cr1.close()
+        thread.join(JOIN)
+        self.assertFalse(thread.is_alive(), "menggantung" + self._hang_report(db, thread))
+        if expect_error:
+            self.assertIsInstance(outcome.get("error"), UserError, outcome)
+        else:
+            self.assertNotIn("error", outcome, outcome.get("error"))
+        with db.cursor() as cr:
+            cr.execute(
+                "SELECT r.state, r.verifier_id, r.mutation_reference, bool_and(l.holds_invoice) "
+                "FROM id_collection_receipt r JOIN id_collection_receipt_line l ON l.receipt_id = r.id "
+                "WHERE r.id = %s GROUP BY r.id", (receipt_id,))
+            return cr.fetchone(), ids
+
+    @staticmethod
+    def _verify(env, ids, receipt_id):
+        env["id.collection.receipt"].browse(receipt_id).verify_transfer("MUT-RACE-2", 1000)
+
+    def test_verification_wins_then_reject_waits_and_rejects_releasing_protection_and_mutation(self):
+        row, ids = self._race_transfer(self._verify, ("finances", 0), self._reject, ("accountants", 0), False)
+        self.assertEqual((row[0], row[1], row[3]), ("rejected", ids["finances"][0], False))
+
+    def test_reject_wins_then_verification_waits_and_is_refused_without_metadata(self):
+        row, _ids = self._race_transfer(self._reject, ("accountants", 0), self._verify, ("finances", 0), True)
+        self.assertEqual(row, ("rejected", None, None, False))
