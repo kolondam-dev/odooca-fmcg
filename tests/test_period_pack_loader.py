@@ -3392,9 +3392,9 @@ class TestAuditPayableAndStockScopes(unittest.TestCase):
         company = MockRecord(id=1)
         lines = [
             MockRecord(account_id=MockRecord(code="211000"), credit=7271787600,
-                       debit=0, amount_residual=7271787600),
+                       debit=0, amount_residual=-7271787600),
             MockRecord(account_id=MockRecord(code="21100010"), credit=394350000,
-                       debit=0, amount_residual=394350000),
+                       debit=0, amount_residual=-394350000),
         ]
         gl, residual = _ap_account_balances(lines)
         self.assertEqual(gl, {"211000": Decimal("7271787600"),
@@ -3415,7 +3415,7 @@ class TestAuditPayableAndStockScopes(unittest.TestCase):
 
         mismatch_env = {"account.move.line": _SearchStub([
             MockRecord(account_id=MockRecord(code="211000"), credit=100,
-                       debit=0, amount_residual=40),
+                       debit=0, amount_residual=-40),
         ])}
         mismatch = audit_period_ap_to_gl(mismatch_env, company, "2026-08-31", ("211000",))
         self.assertTrue(any("payable account 211000 GL" in item and "open residual" in item

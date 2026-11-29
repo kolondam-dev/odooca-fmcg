@@ -932,7 +932,9 @@ def _ap_account_balances(lines):
         if not code:
             continue
         gl[code] = gl.get(code, ZERO) + _dec(getattr(line, "credit", 0)) - _dec(getattr(line, "debit", 0))
-        residual[code] = residual.get(code, ZERO) + _dec(getattr(line, "amount_residual", 0))
+        # Odoo account.move.line residual follows debit-positive balance sign;
+        # payable credits are negative. Compare both sides credit-positive.
+        residual[code] = residual.get(code, ZERO) - _dec(getattr(line, "amount_residual", 0))
     return gl, residual
 
 
@@ -1677,16 +1679,12 @@ def audit_period_database(
                     f"Lot-less stock appears in done stock move lines: {lotless_move_count} lines, "
                     f"quantity {lotless_move_qty}"
                 )
+        # Informational split; the closing valuation itself is asserted below
+        # against the physical (non-quarantine) scope to avoid double counting.
         report["checks"]["closing_stock_valuation_lot_tracked"] = {
             "expected": str(oracle.expected_closing_valuation),
             "actual": stock_scope["lot_tracked_non_quarantine"]["valuation"],
         }
-        lot_tracked_valuation = _dec(stock_scope["lot_tracked_non_quarantine"]["valuation"])
-        if abs(lot_tracked_valuation - oracle.expected_closing_valuation) > Decimal("100.00"):
-            report["violations"].append(
-                f"Lot-tracked physical valuation mismatch: expected {oracle.expected_closing_valuation}, "
-                f"found {lot_tracked_valuation}"
-            )
 
         # 9b. Closing Inventory Valuation, SKU Quantities, Lot Breakdown, and Quarantine Audit
         if not oracle.expected_sku_physical_pcs:

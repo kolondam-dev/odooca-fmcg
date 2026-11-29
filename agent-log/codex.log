@@ -998,3 +998,8 @@
 - Test impact TAMBAH addressed at unit level (canonical vs pilot, unknown profile/label fail-closed, same-type wrong account 11110001 control, posted-payment audit, per-account AP-to-GL counterexamples, stock scope). F4 on the candidate SHA is the next gate; result recorded after dispatch.
 - [BU] Committed apply, live chart, deploy and July remain HOLD pending owner SHA authorization and Finance/owner decisions. Details: docs/reviews/PR213_REHEARSAL_PREFLIGHT_20261129.md.
 - Task managed by codex agent at 2026-11-29T14:16:15+07:00
+
+[2026-11-29T14:20:40+07:00] [INFO] PR213 follow-up signed payable residual and no duplicate stock oracle
+- [F] After pushing 2fcbf532, corrected payable AML signed residual to credit-positive before comparing per-account to GL. Canonical physical stock closing valuation assertion remains; removed only redundant scope assertion. python -m ruff check . PASS; 101 tests + 9 subtests PASS; manifests PASS.
+- [BU] F4 must run on the new candidate SHA. Committed apply, live/demo deploy, live chart and July remain HOLD.
+- Task managed by codex agent at 2026-11-29T14:20:40+07:00

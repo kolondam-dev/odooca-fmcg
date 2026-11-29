@@ -1,3 +1,7 @@
+## 2026-11-29 - Codex - Koreksi lanjutan kandidat PR213, F4 wajib pada SHA baru
+
+**[F]** Setelah `2fcbf532` di-push, audit payable diperbaiki agar residual AML payable bertanda kredit-negatif dibandingkan dengan GL kredit-positif. Tes memakai residual bertanda dan counterexample. Assertion nilai stok fisik kanonikal tetap ada; hanya assertion ganda pada split lot-tracked yang dihapus. `python -m ruff check .`, 101 tes + 9 subtests, dan manifest PASS. F4 pada SHA lanjutan belum selesai; apply ter-commit, deploy, chart live, Juli tetap HOLD.
+
 ## 2026-11-29T14:16:15+07:00 - Codex - PR213 kandidat: binding bank eksplisit, audit payable per akun, HOLD
 
 **Keputusan owner [F]:** Bank AP memakai pemetaan eksplisit per target (canonical `BNK1 -> 101401`, pilot `BNK1 -> 11120001`), bukan tebakan tipe `asset_cash`. 15.000 karton tanpa lot tetap temuan baseline terbuka. 30 bill Juli tetap di `21100010` dan audit GL/residual dilakukan per akun pada cutoff yang sama. `73423400` ditahan sebagai kesimpulan costing dan dicocokkan ke karantina.
