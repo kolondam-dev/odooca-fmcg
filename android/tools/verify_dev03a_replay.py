@@ -1,11 +1,13 @@
 """Disposable B09 client/oracle for a lost successful command receipt."""
 import argparse
 import hashlib
+from datetime import date
 from http.client import IncompleteRead
 import json
 import os
 from pathlib import Path
 import ssl
+from urllib.error import HTTPError
 from urllib.request import Request
 
 from verify_dev02a_apk import verify
@@ -31,12 +33,19 @@ def run_request(phase, directory, ca):
     result = client.request(AUTH, params={
         "db": db, "login": "staging.capture.1", "password": os.environ["FMCG_STAGING_PASSWORD_1"],
     })
+    if not result.get("result", {}).get("uid"):
+        raise ValueError("rpc authentication rejected")
+    print("stage=login result=passed")
     identity = client.request(BOOTSTRAP)
+    print("stage=bootstrap result=passed")
     snapshot = client.request(SNAPSHOT)
+    print("stage=snapshot result=passed")
     scope = snapshot["scope"]
     if (str(result["result"]["uid"]) != identity["id"]
             or (scope["user_id"], scope["company_id"]) != (identity["id"], identity["companyId"])):
         raise ValueError("actor scope mismatch")
+    day = date.fromisoformat(scope["business_date"])
+    print(f"stage=scope result=passed business_date={day.isoformat()} weekday={day.weekday()}")
     metadata = {key: scope[key] for key in ("user_id", "company_id", "business_date")}
     if phase == "first":
         outlet, = snapshot["outlets"]
@@ -53,6 +62,15 @@ def run_request(phase, directory, ca):
 
     try:
         receipt = post(client, wire, identity["csrfToken"])
+    except HTTPError as failure:
+        with failure:
+            reason = "other"
+            if failure.code == 422 and day.weekday() == 6:
+                body = json.load(failure)
+                if body.get("error") == "Operasional sales order libur pada hari Minggu.":
+                    reason = "sunday_closed"
+            print(f"stage=command http={failure.code} reason={reason}")
+        raise
     except IncompleteRead:
         if phase != "first":
             raise

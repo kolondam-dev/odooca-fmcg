@@ -8,6 +8,24 @@ opts=(-d "$db" --db_host fixture-pg -r odoo -w "$DEV02A_DB_PASSWORD" \
 if [[ ${1:-} == audit ]]; then
     exec odoo shell "${opts[@]}" --no-http < /tmp/scripts/ops/verify_mobile_dev02a_receipt.py
 fi
+# Only the archived addon copy in the disposable container gets a fixture business clock.
+if [[ -n ${DEV03A_FIXTURE_DATE:-} ]]; then
+    python3 - "$DEV03A_FIXTURE_DATE" <<'PYDATE'
+from datetime import date
+from pathlib import Path
+import sys
+
+value = sys.argv[1]
+day = date.fromisoformat(value)
+if day.isoformat() != value:
+    sys.exit("expected ISO fixture business date")
+path = Path("/tmp/addons/id_base/models/business_day.py")
+with path.open("a") as copy:
+    copy.write(f"\n\n# DEV-03A disposable fixture clock\ndef business_date():\n"
+               f"    return datetime.fromisoformat({value!r}).date()\n")
+print(f"B09_BUSINESS_DATE={value}")
+PYDATE
+fi
 odoo "${opts[@]}" --no-http --without-demo=true -i id_mobile_api,id_approval --stop-after-init
 odoo shell "${opts[@]}" --no-http <<'PY'
 import os

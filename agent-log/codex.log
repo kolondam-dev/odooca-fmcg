@@ -984,3 +984,7 @@
 [2026-11-29T07:04:21+07:00] [INFO] Integrasi DEV-03A Outbox
 - Dev 5ee0bf7, main 6773215; log/handoff kedua pihak dipertahankan. Dampak test TAMBAH, runtime emulator menunggu.
 - Task managed by codex agent at 2026-11-29T07:04:21+07:00
+
+[2026-11-29T08:11:14+07:00] [INFO] DEV-03A eksplisitkan hari bisnis fixture lost receipt
+- Diagnostik aman untuk login, bootstrap, snapshot, scope serta status command.
+- Task managed by codex agent at 2026-11-29T08:11:14+07:00

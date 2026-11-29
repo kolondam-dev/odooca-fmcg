@@ -10,6 +10,8 @@ scratch=$(mktemp -d)
 metadata=$scratch/runtime
 head=$(git rev-parse HEAD)
 export DEV02A_UUID FMCG_STAGING_DATABASE FMCG_STAGING_DISPOSABLE=YES
+# Explicit empty value is useful to reproduce the current WITA clock in an isolated run.
+export DEV03A_FIXTURE_DATE=${DEV03A_FIXTURE_DATE-2026-11-16}
 DEV02A_UUID=$(python3 -c 'from uuid import uuid4; print(uuid4())')
 run="odooca-dev03a-$DEV02A_UUID"
 label="org.odooca.b09=$run"
@@ -29,7 +31,8 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-printf 'sha=%s\nfixture=b09-dev03a-loss-v1\n' "$head"
+printf 'sha=%s\nfixture=b09-dev03a-loss-v1\nfixture_business_date=%s\n' \
+    "$head" "${DEV03A_FIXTURE_DATE:-wall-clock-wita}"
 backend_certificate
 phase=backend
 started=true
