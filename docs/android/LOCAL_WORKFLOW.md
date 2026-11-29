@@ -249,6 +249,14 @@ Mulai [DEV-03A](DEV_SPEC.md) pada branch Dev dengan main `cbb3e780ced248b64a5af3
 
 Rerun host pada `493ba44` tanggal 29 November 2026 WITA gagal dengan `DEV-03A first evidence failed`; TLS/backend start dan cleanup lulus (nol resource Docker). Run terjadi pada hari Minggu. Penyebab spesifik belum terkonfirmasi karena harness hanya mencetak fase. **Dev:** periksa apakah hari operasional fixture memicu kegagalan, buat prasyarat atau clock fixture eksplisit, dan catat diagnosis tersanitasi agar kegagalan first dapat dibedakan (login, snapshot, scope, atau command). Sertakan bukti rerun bersama checkpoint job KVM. **Lead:** PR #217 tetap draft/HOLD.
 
+### Handoff integrasi DEV-03A — kandidat `1a248cc`
+
+[PR #217](https://github.com/kolondam-dev/odooca-fmcg/pull/217) mengintegrasikan checkpoint Dev `c616b2a` dan main `ad88281`. Konflik handoff diselesaikan dengan mempertahankan kedua riwayat. Gate statis lulus (43 tes kontrak), planner memilih full regression 11 suite, dan android-gate lulus.
+
+- **Dev:** Kontrol Minggu WITA mengonfirmasi `422 sunday_closed`. Rerun Lead pada SHA integrasi dengan kalender fixture Senin lulus: respons pertama hilang, UUID dan byte payload identik saat retry, receipt `accepted`, satu ledger dan satu sales order, serta cleanup nol resource Docker. Tunggu temuan konkret dari review atau CI sebelum menambah perubahan pada slice ini. DEV-03B tetap checkpoint sendiri.
+- **Design:** Lanjutkan DES-02/D01 dan tinjau state antrean/receipt. Checkpoint ini berfokus pada perilaku outbox dan recovery.
+- **Lead:** Tinjau [bukti runtime API 35](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46237065010) per skenario dan [full regression kandidat](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46237068189). Reboot lulus pada percobaan pertama. Force-stop diulang setelah build gagal sebelum emulator dijalankan. Status final mengikuti checks dan artefak pada PR. PR tetap draft/HOLD sampai bukti lengkap dan re-review.
+
 ## Penugasan yang dilanjutkan
 
 | Tim | Dependensi dan ruang lingkup | Acceptance checkpoint |
