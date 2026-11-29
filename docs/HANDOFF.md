@@ -1,3 +1,13 @@
+## 2026-11-29 — [BU] BE-20e 3/n PR #219: perbaikan HOLD (claude-dev)
+
+- [F] Regresi dipulihkan: penerimaan tunai boleh jurnal kas ATAU bank (perilaku #214), transfer wajib bank; tes regresi menambah kasus tunai ke jurnal bank.
+- [F] Tes dua transaksi K39: mutasi sama (beda huruf) pada dua SJP berbeda; hanya satu verifikasi tersimpan, penunggu terbukti diblokir, yang kalah tetap `posted` tanpa verifier/waktu/referensi dan proteksi klaim utuh. `collection_v2` tetap OFF.
+
+## 2026-11-29 — [BU] BE-20e 3/n: verifikasi finance transfer (claude-dev)
+
+- [BU] Grup `group_ar_finance`; `verify_transfer(mutation_reference, mutation_amount)`: transfer `posted` → `finance_verified` (pelaku, waktu, referensi mutasi, nominal = total penerimaan); satu mutasi untuk satu penerimaan aktif (indeks unik parsial). `accounting_validate` kini menerima transfer `finance_verified` ke jurnal bank (verifikator ≠ accounting); transfer tidak bisa melompat ke accounting.
+- [A] 3 tes fungsional baru; tes dua transaksi untuk verifikasi = K39. Giro, selisih kas, UI = berikutnya. `collection_v2` tetap OFF. Bukti CI per SHA di komentar PR.
+
 ## 2026-11-29 — [BU] BE-20e 2/n PR #214: keputusan tanggal jurnal (claude-dev)
 
 - [BU] Pemilik menetapkan: kas custody terlambat dijurnal pada hari uang diterima (WITA dari `occurred_at`); periode terkunci ditolak, tanpa tanggal pengganti. Kode tidak berubah. K38 diperbarui. Konfirmasi tertulis Finance tetap diminta Supervisor. `collection_v2` tetap OFF.

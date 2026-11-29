@@ -16,3 +16,5 @@ access_collection_sheet_accounting,SJP accounting baca,model_id_collection_sheet
 access_collection_sheet_line_accounting,Baris SJP accounting baca,model_id_collection_sheet_line,group_ar_accounting,1,0,0,0
 access_collection_receipt_accounting,Penerimaan accounting baca,model_id_collection_receipt,group_ar_accounting,1,0,0,0
 access_collection_receipt_line_accounting,Baris penerimaan accounting baca,model_id_collection_receipt_line,group_ar_accounting,1,0,0,0
+access_collection_receipt_finance,Penerimaan finance baca,model_id_collection_receipt,group_ar_finance,1,0,0,0
+access_collection_receipt_line_finance,Baris penerimaan finance baca,model_id_collection_receipt_line,group_ar_finance,1,0,0,0
