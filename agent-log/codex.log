@@ -1003,3 +1003,9 @@
 - [F] After pushing 2fcbf532, corrected payable AML signed residual to credit-positive before comparing per-account to GL. Canonical physical stock closing valuation assertion remains; removed only redundant scope assertion. python -m ruff check . PASS; 101 tests + 9 subtests PASS; manifests PASS.
 - [BU] F4 must run on the new candidate SHA. Committed apply, live/demo deploy, live chart and July remain HOLD.
 - Task managed by codex agent at 2026-11-29T14:20:40+07:00
+
+[2026-11-29T17:13:25+07:00] [INFO] PR213 F4 exact-source candidate PASS, clone apply remains HOLD
+- [F] Candidate code SHA 818c5fa31d31464bfcbec7c9d019fbc37f56165b pushed; GitHub run 46237588982 checkout log confirms exact source SHA (event headSha main is only the workflow trigger). Canonical F4 Scenario A/B, audit, fault injection and wrong-invoice AR control PASS. AP PAY-AP-05 canonical BNK1/101401, outstanding 101404, payable 211000, paid and reconciled; per-account GL=residual 7666137600.00; stock all lot tracked 11997744800, quarantine 73423400, physical 11924321400, lot-less 0.
+- [F] Separate native pilot ORM read-only probe verified company bank journal BNK1 default account 11120001 active asset_cash. SKU/location CSV docs/reviews/PR213_LOTLESS_PROVENANCE_20261129.csv: 150 SKUs at WH/Stock, 100 cartons each, 835800 pcs / 15000 cartons / 3678580000, reserved 0. No done lot-less stock move lines observed.
+- [BU] Pilot full posted PAY-AP-05 audit and absolute stock/AP after committed apply not executed. Warehouse and Finance baseline disposition, full regression (planner selects 11 suites) and owner authorization pending. Test impact TAMBAH: unit counterexamples and canonical F4 pass, not a pilot PASS. July frozen; committed clone apply, live/demo deploy and live chart changes HOLD.
+- Task managed by codex agent at 2026-11-29T17:13:25+07:00

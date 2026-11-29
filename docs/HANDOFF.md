@@ -1,3 +1,10 @@
+## 2026-11-29T17:13:25+07:00 - Codex - F4 exact-source 818c5fa3 PASS, apply clone HOLD
+
+**[F]** Kandidat kode `818c5fa31d31464bfcbec7c9d019fbc37f56165b` sudah di remote. Run F4 `46237588982` checkout SHA ini (headSha event adalah `main`), Scenario A/B, audit final, fault injection dan kontrol salah-invoice AR PASS. F4 kanonikal memeriksa `PAY-AP-05` lewat ORM `BNK1 -> 101401`, payable `211000`, reconciled; audit AP-to-GL `211000` GL=residual `7666137600.00`; scope karantina `73423400`, stok fisik ber-lot `11924321400`, lot-less 0.
+**[F]** Probe ORM read-only pilot clone membuktikan jurnal `BNK1` company 1 default rekening aktif `11120001` (`asset_cash`). Laporan 150 SKU/lokasi lot-less tersimpan di `docs/reviews/PR213_LOTLESS_PROVENANCE_20261129.csv`: seluruhnya `WH/Stock`, 100 karton/SKU, total 835800 pcs / 15000 karton / `3678580000`, reserved 0. [BU] Asal operasi OdooBot yang menciptakan quant belum diketahui; audit posting PAY-AP-05 kandidat pada clone belum dapat dijalankan tanpa apply.
+**Dampak test TAMBAH:** F4 canonical exact-source dan kontrol unit ada, tetapi audit absolut pilot, full regression sesuai planner (11 suite), keputusan gudang/Finance dan otorisasi apply ter-commit belum selesai. Juli freeze; deploy, live/demo apply, perubahan chart live dan apply ter-commit tetap HOLD. Rincian: `docs/reviews/PR213_REHEARSAL_PREFLIGHT_20261129.md`.
+**Signature:** task managed by codex at 2026-11-29T17:13:25+07:00
+
 ## 2026-11-29 - Codex - Koreksi lanjutan kandidat PR213, F4 wajib pada SHA baru
 
 **[F]** Setelah `2fcbf532` di-push, audit payable diperbaiki agar residual AML payable bertanda kredit-negatif dibandingkan dengan GL kredit-positif. Tes memakai residual bertanda dan counterexample. Assertion nilai stok fisik kanonikal tetap ada; hanya assertion ganda pada split lot-tracked yang dihapus. `python -m ruff check .`, 101 tes + 9 subtests, dan manifest PASS. F4 pada SHA lanjutan belum selesai; apply ter-commit, deploy, chart live, Juli tetap HOLD.
