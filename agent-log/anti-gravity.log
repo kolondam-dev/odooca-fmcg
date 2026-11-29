@@ -2463,3 +2463,10 @@
   2. Tukar label varian ListItem yang tertukar ('None' vs 'Pill').
   3. (Opsional) Cek lebar baris statistik ke-3 ('Order terkonfirmasi') di Layar 21.
 - Task managed by antigravity-agent at 2026-11-29T22:50:00+07:00
+
+[2026-11-29T23:10:20+07:00] [INFO] Penyelesaian final daftar tunggal File 1 (Odooca-FMCG Field Apps)
+- 02 · Components → StockQuantityBadge: menyetel VariantContainer ke 180x84 px, varian 2-Tier ke 96x18 px, dan varian 3-Tier ke 128x18 px; menyinkronkan instance di dalam ProductCard 2-tier (96 px) dan 3-tier (128 px), keduanya muat utuh di dalam Title (230 px).
+- 02 · Components → ListItem: memperbaiki label properti varian Trailing yang tertukar ('Pill' -> 'None' untuk varian tanpa pill/chevron, 'None' -> 'Pill' untuk varian trailing Pill tanpa chevron).
+- 04 · Screens → Screen / 21 Beranda sesi aktif: menyesuaikan label 'Order terkonfirmasi' pada kartu statistik ke-3 (fontSize 12, lebar 84 px) agar tidak terpotong di tepi kanan kartu 110 px.
+- Kedua file desain (Odooca-FMCG Field Apps & Odooca · Screens B) kini 100% selaras; pengguna tinggal klik Update library sekali di Odooca · Screens B bila diminta Penpot.
+- Task managed by antigravity-agent at 2026-11-29T23:10:20+07:00

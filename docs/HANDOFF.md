@@ -4,6 +4,13 @@
 - [F] **Bottom Sheet Overlays (`07, 13, 14, 16, 32, 33`)**: Terhubung via `open-overlay` (`360 ms` slide up, `addBackgroundOverlay: true`, `closeWhenClickOutside: true`).
 - [BU] Langkah selanjutnya: buka **`Odooca · Screens B`** (`aktif`) untuk verifikasi & perluasan flow end-to-end hingga mencakup seluruh **Layar 34–75** (termasuk `63–75`).
 
+## 2026-11-29 — [F] Desain Penpot: File 1 tuntas (StockQuantityBadge 96/128, ListItem Trailing, Layar 21) (antigravity)
+
+- [F] **`02 · Components` → `StockQuantityBadge`**: Master **2-Tier** disetel **`96 × 18 px`**, **3-Tier** **`128 × 18 px`** (`VariantContainer 180 × 84`), dan instance di `ProductCard` (`Title 230 px`) terverifikasi muat utuh (`fitsInTitle: true`).
+- [F] **`02 · Components` → `ListItem`**: Memperbaiki label varian `Trailing` yang tertukar (`None` untuk `["IconTile", "Text"]`, `Pill` untuk `["IconTile", "Text", "Pill"]`).
+- [F] **`04 · Screens` → Layar 21**: Label *"Order terkonfirmasi"* di kartu statistik ke-3 (`110 px`) disesuaikan ke `fontSize: 12, w: 84 px` agar bebas pemotongan.
+- [F] Seluruh daftar perbaikan di File 1 & File 2 tuntas 100%; tinggal klik **Update library** satu kali bila diminta saat membuka `Odooca · Screens B`.
+
 ## 2026-11-29 — [F] Desain Penpot: evaluasi claude2 & sapuan final File 2 Screens B tuntas (antigravity)
 
 - [F] **File 2 (`Odooca · Screens B`) tuntas 100%**: 42/42 artboard, 12/12 flow (42/42 layar terjangkau), `misplacedCount: 0`, `trailingSpaceCount: 0`, `Scrim 37–40` `shapeOpacity: 0.52`.
