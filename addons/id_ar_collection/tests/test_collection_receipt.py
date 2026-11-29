@@ -992,3 +992,86 @@ class TestCollectionReceipt(TransactionCase):
         self.assertEqual(str(line.payment_id.date), "2026-11-25")  # bukan collect_date (24 Nov)
         self.assertEqual(str(line.payment_id.move_id.date), "2026-11-25")
         self.assertEqual(str(sheet.collect_date), "2026-11-24")
+
+    # ---- BE-20e 3/n: transfer — verifikasi finance lalu accounting (8.9) --------------------------------------
+    def _finance(self):
+        return new_test_user(
+            self.env, login=f"rcp-fin-{uuid.uuid4().hex[:6]}", groups="id_ar_collection.group_ar_finance",
+            company_id=self.company.id)
+
+    def _bank_journal(self):
+        journal = self.env["account.journal"].search([("code", "=", "RCPB"), ("company_id", "=", self.company.id)])
+        if journal:
+            return journal
+        bank = self._account("1120901", "Bank RCP Test", "asset_cash")
+        outstanding = self._account("1130902", "Penerimaan Bank Outstanding RCP", "asset_current")
+        journal = self.env["account.journal"].create({
+            "name": "Bank RCP", "code": "RCPB", "type": "bank", "company_id": self.company.id,
+            "default_account_id": bank.id})
+        journal.inbound_payment_method_line_ids.payment_account_id = outstanding
+        return journal
+
+    def _transfer_receipt(self, move=None, ref="TRF-100"):
+        move = move or self._invoice()
+        sheet = self._sheet([move])
+        entry = self._entry(sheet, move, "paid", method="transfer", transfer={"reference": ref})
+        self.assertEqual(self._submit(self._command(sheet, [entry]))["status"], "accepted")
+        return self._receipts(sheet), move, sheet
+
+    def test_finance_verifies_transfer_then_accounting_posts_bank_payment(self):
+        receipt, move, sheet = self._transfer_receipt()
+        finance, accountant = self._finance(), self._accountant()
+        with self.assertRaises(UserError):  # transfer tidak boleh melompat ke accounting sebelum verifikasi
+            receipt.with_user(accountant).accounting_validate(self._bank_journal().id)
+        with self.assertRaises(AccessError):
+            receipt.with_user(accountant).verify_transfer("MUT-1", receipt.amount_total)
+        receipt.with_user(finance).verify_transfer("MUT-1", receipt.amount_total)
+        self.assertEqual((receipt.state, receipt.verifier_id, receipt.mutation_reference),
+                         ("finance_verified", finance, "MUT-1"))
+        self.assertTrue(receipt.line_ids.holds_invoice)  # tetap pending/terproteksi
+        with self.assertRaises(UserError):  # jurnal kas bukan bank
+            receipt.with_user(accountant).accounting_validate(self._cash_journal().id)
+        both = new_test_user(
+            self.env, login=f"rcp-fa-{uuid.uuid4().hex[:6]}", company_id=self.company.id,
+            groups="id_ar_collection.group_ar_finance,id_ar_collection.group_ar_accounting")
+        receipt.sudo()._apply_validation({"verifier_id": both.id})
+        with self.assertRaises(UserError):  # pemisahan tugas verifikator vs accounting
+            receipt.with_user(both).accounting_validate(self._bank_journal().id)
+        receipt.sudo()._apply_validation({"verifier_id": finance.id})
+        receipt.with_user(accountant).accounting_validate(self._bank_journal().id)
+        self.assertEqual((receipt.state, self._residual(move)), ("accounting_validated", 0.0))
+        self.assertEqual(receipt.line_ids.payment_id.journal_id, self._bank_journal())
+
+    def test_verify_transfer_rejects_wrong_state_amount_missing_reference_and_reused_mutation(self):
+        receipt, move, sheet = self._transfer_receipt()
+        finance = self._finance()
+        with self.assertRaises(UserError):  # nominal mutasi tidak sama
+            receipt.with_user(finance).verify_transfer("MUT-2", receipt.amount_total - 1)
+        with self.assertRaises(UserError):  # referensi kosong
+            receipt.with_user(finance).verify_transfer("  ", receipt.amount_total)
+        self.assertEqual(receipt.state, "posted")
+        receipt.with_user(finance).verify_transfer("MUT-3", receipt.amount_total)
+        with self.assertRaises(UserError):  # sudah diverifikasi
+            receipt.with_user(finance).verify_transfer("MUT-4", receipt.amount_total)
+        other, other_move, other_sheet = self._transfer_receipt(ref="TRF-200")
+        with mute_logger("odoo.sql_db"), self.assertRaises(UserError):  # mutasi sama (beda huruf) dipakai lain
+            other.with_user(finance).verify_transfer("mut-3", other.amount_total)
+        self.assertEqual(other.state, "posted")
+
+    def test_verify_transfer_refuses_cash_receipt(self):
+        move = self._invoice()
+        cash = self._cashier_receipt(self._sheet([move]), [move])
+        with self.assertRaises(UserError):
+            cash.with_user(self._finance()).verify_transfer("MUT-5", cash.amount_total)
+
+    def test_cash_receipt_may_use_active_cash_or_bank_journal_but_transfer_requires_bank(self):
+        """Regresi #214: tunai boleh dijurnalkan ke jurnal kas ATAU bank; transfer wajib bank."""
+        move_a, move_b = self._invoice(), self._invoice()
+        accountant = self._accountant()
+        cash_receipt = self._cashier_receipt(self._sheet([move_a]), [move_a], token="CASH-KAS")
+        cash_receipt.with_user(accountant).accounting_validate(self._cash_journal().id)
+        self.assertEqual(cash_receipt.line_ids.payment_id.journal_id, self._cash_journal())
+        bank_receipt = self._cashier_receipt(self._sheet([move_b]), [move_b], token="CASH-BANK")
+        bank_receipt.with_user(accountant).accounting_validate(self._bank_journal().id)  # setoran tunai ke bank
+        self.assertEqual((bank_receipt.state, bank_receipt.line_ids.payment_id.journal_id),
+                         ("accounting_validated", self._bank_journal()))

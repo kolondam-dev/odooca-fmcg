@@ -65,6 +65,9 @@ class TestCollectionReceiptConcurrency(TransactionCase):
             accountants = [new_test_user(
                 env, login=f"rcp-acc-{uuid.uuid4().hex[:10]}", groups="id_ar_collection.group_ar_accounting",
                 company_id=company.id) for _ in range(2)]
+            finances = [new_test_user(
+                env, login=f"rcp-fin-{uuid.uuid4().hex[:10]}", groups="id_ar_collection.group_ar_finance",
+                company_id=company.id) for _ in range(2)]
             moves = env["account.move"]
             for _ in range(3):
                 move = env["account.move"].create({
@@ -87,7 +90,7 @@ class TestCollectionReceiptConcurrency(TransactionCase):
                 "company": company.id, "receivable": receivable.id, "income": income.id, "general": general.id,
                 "journals": (sales | general | cash).ids, "cash_journal": cash.id,
                 "accounts": (receivable | income | cash_account | outstanding).ids, "partner": partner.id,
-                "accountants": [user.id for user in accountants],
+                "accountants": [user.id for user in accountants], "finances": [user.id for user in finances],
                 "collector": collector.id, "control": control.id, "moves": sorted(moves.ids)[:2], "sheet": sheet.id,
                 "lines": {line.move_id.id: line.id for line in sheet.line_ids},
                 "sheet2": sheet2.id, "move2": moves[2].id, "line2": sheet2.line_ids.id,
@@ -123,7 +126,7 @@ class TestCollectionReceiptConcurrency(TransactionCase):
             env = api.Environment(cr, SUPERUSER_ID, {})
             env["account.journal"].browse(ids["journals"]).unlink()
             cr.execute("UPDATE res_users SET active = FALSE WHERE id = ANY(%s)",
-                       ([ids["collector"], ids["control"], *ids["accountants"]],))  # arsip, tanpa hapus
+                       ([ids["collector"], ids["control"], *ids["accountants"], *ids["finances"]],))
             env["res.partner"].browse(ids["partner"]).unlink()  # sebelum akun: properti piutang menunjuk akun
             env["account.account"].browse(ids["accounts"]).unlink()
 
@@ -705,3 +708,57 @@ class TestCollectionReceiptConcurrency(TransactionCase):
 
     def test_double_validation_posts_exactly_one_payment(self):
         self._race_accounting(self._validate, self._validate, "accounting_validated", 1, 0.0, 0)
+
+    # ---- (h) verifikasi transfer: mutasi yang sama pada SJP berbeda (BE-20e 3/n, K39) ------------------------
+    def _transfer_receipt_id(self, db, ids, sheet, move, line, reference):
+        with db.cursor() as cr:
+            env = api.Environment(cr, ids["collector"], {})
+            result = env["id.mobile.command"].process_command({
+                "client_uuid": str(uuid.uuid4()), "type": "collection.receipt.submit",
+                "payload": {"sheet_id": sheet, "occurred_at": self._occurred(), "lines": [{
+                    "line_id": line, "invoice_id": move, "outcome": "paid", "method": "transfer",
+                    "transfer": {"reference": reference}, "amount": 1000, "expected_balance": 1000}]}})
+            self.assertEqual(result["status"], "accepted")
+            env.flush_all()
+            cr.execute("SELECT id FROM id_collection_receipt WHERE sheet_id = %s", (sheet,))
+            receipt_id = cr.fetchone()[0]
+            cr.commit()
+        return receipt_id
+
+    def test_same_mutation_on_two_sheets_stores_one_verification_and_loser_stays_posted_and_protected(self):
+        db, ids = self._setup()
+        first = ids["moves"][0]
+        winner = self._transfer_receipt_id(db, ids, ids["sheet"], first, ids["lines"][first], "TRF-A")
+        loser = self._transfer_receipt_id(db, ids, ids["sheet2"], ids["move2"], ids["line2"], "TRF-B")
+        cr1 = db.cursor()
+        cr1.execute("SET LOCAL lock_timeout = '20s'")
+        env1 = api.Environment(cr1, ids["finances"][0], {})
+        outcome = {}
+        try:
+            env1["id.collection.receipt"].browse(winner).verify_transfer("MUT-RACE", 1000)
+            env1.flush_all()
+
+            def other(env2):
+                env2["id.collection.receipt"].browse(loser).verify_transfer("mut-race", 1000)
+                env2.flush_all()
+
+            thread = self._run_in_thread(db, other, outcome, ids["finances"][1])
+            time.sleep(WAIT)
+            self.assertTrue(thread.is_alive(), "verifikasi kedua harus menunggu indeks unik mutasi")
+            self._assert_blocked_by(db, outcome["pid"], cr1._cnx.get_backend_pid())
+            cr1.commit()
+        finally:
+            cr1.close()
+        thread.join(JOIN)
+        self.assertFalse(thread.is_alive(), "menggantung" + self._hang_report(db, thread))
+        self.assertIsInstance(outcome.get("error"), UserError, outcome)
+        with db.cursor() as cr:
+            cr.execute(
+                "SELECT r.id, r.state, r.verifier_id, r.verified_at, r.mutation_reference, "
+                "bool_and(l.holds_invoice) FROM id_collection_receipt r "
+                "JOIN id_collection_receipt_line l ON l.receipt_id = r.id WHERE r.id IN %s GROUP BY r.id",
+                ((winner, loser),))
+            rows = {row[0]: row[1:] for row in cr.fetchall()}
+        self.assertEqual(rows[winner][0:2], ("finance_verified", ids["finances"][0]))
+        self.assertEqual(rows[winner][3:], ("MUT-RACE", True))
+        self.assertEqual(rows[loser], ("posted", None, None, None, True))  # kalah: tanpa metadata, tetap terproteksi
