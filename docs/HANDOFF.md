@@ -1,3 +1,9 @@
+## Serah terima retur driver ke SPV gudang (codex)
+
+- Odoo mencatat konfirmasi pada retur native yang sudah divalidasi, dengan POD partial/rejected yang cocok. Ringkasan per baris membandingkan unit yang seharusnya kembali dan unit diterima. Selisih perlu catatan SPV. Konfirmasi menyimpan penerima, waktu, dan tautan POD tanpa mutasi stok baru.
+- Slice awal memakai hak akses Warehouse Manager dan satu konfirmasi per POD. Jumlah tiap lot dan kondisi stok tetap mengikuti penerimaan native Odoo.
+- Dampak tes TAMBAH. Regresi mencakup mutasi stok native, akses SPV, replay konfirmasi, dan catatan selisih. Runtime Odoo menunggu CI.
+- Berikutnya slotting dan putaway. Blueprint FEFO mensyaratkan master rak/bin, kapasitas, dan aturan penempatan yang terverifikasi sebelum aktivasi.
 ## 2026-11-29 — [BU] BE-20e 3/n PR #219: perbaikan HOLD (claude-dev)
 
 - [F] Regresi dipulihkan: penerimaan tunai boleh jurnal kas ATAU bank (perilaku #214), transfer wajib bank; tes regresi menambah kasus tunai ke jurnal bank.

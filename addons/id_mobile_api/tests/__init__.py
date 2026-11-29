@@ -6,3 +6,4 @@ from . import test_pjp_loader_boundaries
 from . import test_commands_api
 from . import test_credit_snapshot
 from . import test_dev02a_harness
+from . import test_return_handover
