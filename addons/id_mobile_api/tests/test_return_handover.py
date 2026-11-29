@@ -16,7 +16,7 @@ class TestReturnHandover(MobileFixture, TransactionCase):
         customers = self.env.ref("stock.stock_location_customers")
         stock = self.warehouse.lot_stock_id
         source, destination = (customers, stock) if receiving else (stock, customers)
-        picking = self.env["stock.picking"].create({
+        picking = self.env["stock.picking"].with_company(self.company).create({
             "picking_type_id": operation.id,
             "partner_id": self.outlet.id,
             "user_id": self.mobile.id,
@@ -25,6 +25,7 @@ class TestReturnHandover(MobileFixture, TransactionCase):
             "location_id": source.id,
             "location_dest_id": destination.id,
             "move_ids": [Command.create({
+                "company_id": self.company.id,
                 "product_id": self.product.id,
                 "product_uom": self.product.uom_id.id,
                 "product_uom_qty": quantity,
@@ -75,7 +76,7 @@ class TestReturnHandover(MobileFixture, TransactionCase):
             picking.with_user(self.mobile).action_fmcg_confirm_return_handover()
         with self.assertRaises(AccessError):
             picking.write({"fmcg_handover_received_by": self.mobile.id})
-        quant = self.env["stock.quant"]
+        quant = self.env["stock.quant"].with_company(self.company)
         before = quant._get_available_quantity(self.product, self.warehouse.lot_stock_id)
         self.assertTrue(picking.action_fmcg_confirm_return_handover())
         self.assertEqual(picking.fmcg_handover_pod, pod)
