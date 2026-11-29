@@ -1016,3 +1016,9 @@
 - [F] Owner full regression run 46251684055 (earlier d5891c0a) failed before product tests: checkout treated short SHA as branch/tag, none found; all substantive suites skipped. Rerun with 40-character SHA on revised candidate. Not a product FAIL or regression PASS.
 - [BU] Pilot committed apply and post-commit absolute audits pending. Lot-less baseline 15000 cartons / 3678580000 still open for warehouse/Finance. July freeze; clone committed apply, deploy, live/demo apply and chart live HOLD.
 - Task managed by codex agent at 2026-11-29T17:22:49+07:00
+
+[2026-11-29T18:41:32+07:00] [INFO] PR213 AP cutoff F4 exact-source PASS; full regression PWA browser FAIL
+- [F] Code SHA 09548d204ad709051a6069d69c6d61527a5719c7 F4 run 46252118872 checkout exact SHA: Scenario A/B, final audit, fault injection and AR wrong-invoice counterexample PASS. Canonical AP PAY-AP-05 ORM BNK1/101401, payable 211000 paid/reconciled; GL and reconstructed historical residual at Aug 31 both 7666137600.00. September-payment cutoff control is unit-level, not a native ORM settlement probe.
+- [F] Full Regression run 46252118723 pinned exact candidate but FAIL: core Odoo, seed, finance, upgrade and full dataset PASS; PWA browser 18 failed / 278 passed (attendance click timeout and overdue-label 34 vs 31 days among findings); PWA and final verdict FAIL. Root cause/candidate relationship [BU]. No PWA test weakened or changed.
+- Test impact TAMBAH: if integration-level proof of after-cutoff settlement is required, add native ORM/savepoint August bill plus September payment, assert Aug 31 open and Sep 1 net zero, rollback and baseline digest; runtime F4 on new SHA required. Pilot absolute stock/AP audits, PWA diagnosis, warehouse/Finance disposition of 15000 lot-less cartons still open. July freeze; clone committed apply, deploy, live/demo apply and live chart HOLD.
+- Task managed by codex agent at 2026-11-29T18:41:32+07:00
