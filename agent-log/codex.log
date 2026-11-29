@@ -970,3 +970,17 @@
 - Konflik HANDOFF dan log selesai dengan mempertahankan entri kedua cabang.
 - Merge PR, deploy dan apply tetap HOLD.
 - Task managed by codex agent at 2026-11-28T19:29:21+07:00
+
+[2026-11-28T19:17:29+07:00] [INFO] DEV-03A reproduksi dan serialisasi flush outbox
+- Acuan 4646eec dan main 5b216da.
+- Tambah uji overlap, respons putus, dependensi, Room reopen dan probe Odoo disposable.
+- Task managed by codex agent at 2026-11-28T19:17:29+07:00
+
+[2026-11-28T19:21:11+07:00] [INFO] DEV-03A catat checkpoint bukti outbox
+- 653c312 lulus probe lost receipt Odoo, gate Gradle dan build instrumentation.
+- Runtime force-stop/reboot menunggu KVM. DEV-03B di luar checkpoint.
+- Task managed by codex agent at 2026-11-28T19:21:11+07:00
+
+[2026-11-29T07:04:21+07:00] [INFO] Integrasi DEV-03A Outbox
+- Dev 5ee0bf7, main 6773215; log/handoff kedua pihak dipertahankan. Dampak test TAMBAH, runtime emulator menunggu.
+- Task managed by codex agent at 2026-11-29T07:04:21+07:00
