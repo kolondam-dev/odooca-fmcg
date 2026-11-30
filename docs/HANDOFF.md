@@ -1,3 +1,18 @@
+## 2026-11-30T22:13:38+07:00 — Kandidat fixture PWA Minggu WITA (Codex-Cloud1)
+
+- [F] Terapkan patch 10 file yang hash-nya cocok terhadap basis 0c70a893. Build tiga mode, Ruff, dan manifest lulus.
+- [BU] Browser penuh dan Full Regression exact-SHA masih berjalan. Apply clone/demo, deploy dan chart live HOLD.
+
+## 2026-11-30T20:01:32+07:00 - Codex - Diff lengkap PWA Minggu WITA tersedia; gate HOLD
+
+**[F]** Working tree kandidat di atas `0c70a89330239636b7db2904cbde15d96fffa130` tersedia sebagai patch lengkap 10 file (termasuk tes baru, review, HANDOFF dan log) pada secret gist `https://gist.github.com/kolondam-dev/9bec717ab548b07b21d11adea462097c`. Patch diverifikasi `git apply --check --cached` terhadap index dasar, dan digest SHA-256 gist harus dicocokkan dengan nilai yang dilaporkan saat serah-terima. Tidak ada commit/push kandidat. **[BU]** Browser suite penuh 298 test dan exact-SHA Full Regression belum PASS. Dampak test **TAMBAH**: unit kontra-kasus WITA ditambah, tetapi suite penuh dan gate exact-source tetap wajib. Native ORM AP sesudah cutoff dan provenance 15.000 karton tanpa lot masih terbuka; Juli freeze, apply clone ter-commit, deploy, chart live serta apply live/demo HOLD. Menunggu pemilik menerapkan patch pada branch ujung terbaru, review, commit/push dan mengirim SHA penuh.
+
+## 2026-11-29T20:51:27+07:00 - Codex - PWA Minggu WITA diperbaiki lokal; full gate tetap HOLD
+
+**[F]** Pada working tree `agen/pr213-rehearsal-gate` di atas `0c70a89330239636b7db2904cbde15d96fffa130`, fixture Node/browser dan snapshot override kini memakai satu tanggal WITA; unit Sunday-vs-Thursday menguji penolakan `SnapshotSchema` atas manifest tak selaras. PWA unit 580/580 PASS (`--testTimeout=20000`), typecheck/format dan demo/live/staging builds PASS; browser geofence dan Tagihan 34 hari PASS phone/tablet pada Chrome sistem. Satu kegagalan helper tablet muncul setelah check-in sudah sukses, diperbaiki dengan memeriksa record **atau** tombol **Absen pulang**; tes Tagihan dan geofence diulang lulus. AP unit 103 + 9 subtests, Ruff, manifest PASS. Rincian: `docs/reviews/PR213_REHEARSAL_PREFLIGHT_20261129.md` bagian PWA.
+
+**[BU]** Browser suite penuh 298 test terputus karena server restart; tidak ada kandidat SHA baru, push atau Full Regression baru. Dampak test **TAMBAH**: unit kontrol tanggal/snapshot ditambah, browser phone/tablet inti lulus, tetapi CI exact-source full regression semua 11 suite tetap wajib; jangan klaim gate PASS. Native ORM pembayaran AP September, audit absolut pilot dan asal/disposisi 15.000 karton tanpa lot (`3678580000`) terbuka. July freeze; committed clone apply, deploy, live chart dan apply live/demo HOLD. Menunggu pemilik untuk commit/push kandidat PWA berlog dan run exact-SHA penuh, gudang/Finance untuk disposisi baseline.
+
 ## 2026-11-29T18:41:32+07:00 - Codex - F4 cutoff AP PASS, full regression PWA FAIL; HOLD
 
 **[F]** Kandidat kode `09548d204ad709051a6069d69c6d61527a5719c7`: F4 `46252118872` checkout SHA penuh, Scenario A/B, audit, fault injection dan kontrol AR PASS. Audit ORM AP kanonikal `PAY-AP-05` pada `BNK1 -> 101401`, `211000` paid/reconciled; GL dan residual historis cutoff `2026-08-31` sama-sama `7666137600.00`. Kontrol bill Agustus lunas September diuji unit, belum dengan native ORM/savepoint.

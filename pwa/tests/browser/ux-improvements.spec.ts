@@ -3,7 +3,7 @@ import {
     expect,
     checkIn,
     changeTestAccount,
-    freshSnapshotMeta,
+    freshMockSnapshot,
 } from "./session-fixture";
 import { saveVisitPhoto } from "./visit-helpers";
 
@@ -213,15 +213,13 @@ test("map zoom and consent survive a new GPS fix, touch affects only the map", a
 test("500 SKU catalog renders bounded rows and preserves selected off-screen quantities", async ({
     page,
 }) => {
-    const { MockProvider } = await import("../../src/data/mock");
-    const snapshot = await new MockProvider("sales", true).snapshot();
+    const { snapshot, meta } = await freshMockSnapshot();
     snapshot.products = Array.from({ length: 500 }, (_, i) => ({
         ...snapshot.products[0],
         id: `sku-${i}`,
         sku_code: `SKU-${i}`,
         name: `Produk ${i}`,
     }));
-    const meta = freshSnapshotMeta();
     await page.route("**/api/v1/sync/snapshot", (route) =>
         route.fulfill({
             json: {

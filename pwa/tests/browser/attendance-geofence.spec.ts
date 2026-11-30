@@ -1,9 +1,7 @@
-import { test, expect, freshSnapshotMeta, type Page } from "./session-fixture";
+import { test, expect, freshMockSnapshot, type Page } from "./session-fixture";
 
 async function verifiedOffice(page: Page) {
-    const { MockProvider } = await import("../../src/data/mock");
-    const snapshot = await new MockProvider("sales", true).snapshot();
-    const meta = freshSnapshotMeta();
+    const { snapshot, meta } = await freshMockSnapshot();
     await page.route("**/api/v1/sync/snapshot", (route) =>
         route.fulfill({
             json: {

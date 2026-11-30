@@ -1022,3 +1022,19 @@
 - [F] Full Regression run 46252118723 pinned exact candidate but FAIL: core Odoo, seed, finance, upgrade and full dataset PASS; PWA browser 18 failed / 278 passed (attendance click timeout and overdue-label 34 vs 31 days among findings); PWA and final verdict FAIL. Root cause/candidate relationship [BU]. No PWA test weakened or changed.
 - Test impact TAMBAH: if integration-level proof of after-cutoff settlement is required, add native ORM/savepoint August bill plus September payment, assert Aug 31 open and Sep 1 net zero, rollback and baseline digest; runtime F4 on new SHA required. Pilot absolute stock/AP audits, PWA diagnosis, warehouse/Finance disposition of 15000 lot-less cartons still open. July freeze; clone committed apply, deploy, live/demo apply and live chart HOLD.
 - Task managed by codex agent at 2026-11-29T18:41:32+07:00
+
+[2026-11-29T20:51:27+07:00] [INFO] PWA Sunday WITA fixture lokal; gate penuh HOLD
+- [F] MockProvider, HTTP fixture dan snapshot override memakai satu tanggal bisnis browser. Unit Sunday 2026-11-29 vs Thursday 2026-11-26 menolak mismatch SnapshotSchema; PWA unit 580 PASS, phone/tablet geofence dan Tagihan 34 hari PASS; typecheck, Prettier dan build demo/live/staging PASS.
+- [F] Helper absensi memeriksa record atau state Absen pulang setelah write. AP unit 103 + 9 subtests, python -m ruff check . dan manifest PASS. Browser target pertama 39 PASS, 2 SKIP, 1 tablet helper gagal walau sesi aktif; tablet rerun PASS sebelum helper disesuaikan.
+- [BU] Suite browser penuh 298 test terputus oleh restart server, belum ada commit/SHA baru, push atau Full Regression. Dampak test TAMBAH: unit tanggal/snapshot baru plus browser inti PASS, tetapi 11 suite exact-SHA tetap wajib. Native ORM cutoff September, audit absolut pilot dan 15000 karton lot-less terbuka; July freeze, committed apply clone, deploy, chart live, apply live/demo HOLD.
+- Task managed by codex agent at 2026-11-29T20:51:27+07:00
+
+[2026-11-30T20:01:32+07:00] [INFO] Serah-terima diff lengkap PWA Sunday WITA, tanpa commit
+- [F] Patch working tree 10 file di atas 0c70a893 tersedia pada secret gist https://gist.github.com/kolondam-dev/9bec717ab548b07b21d11adea462097c; termasuk tes baru, log dan HANDOFF. git apply --check --cached PASS terhadap index dasar. Hash SHA-256 artefak final dicatat dalam pesan serah-terima.
+- [BU] Tidak ada SHA kandidat baru; full browser suite 298 tes dan Full Regression exact-SHA belum selesai. Dampak test TAMBAH; unit Minggu WITA dan browser inti sudah lulus, gate penuh tetap HOLD. Native ORM AP setelah cutoff, audit absolut pilot dan 15000 karton lot-less terbuka. Juli freeze; committed clone apply, deploy, chart live dan live/demo apply HOLD.
+- Task managed by codex agent at 2026-11-30T20:01:32+07:00
+
+[2026-11-30T22:13:38+07:00] [INFO] Siapkan SHA fixture PWA Minggu WITA
+- Patch terverifikasi pada 0c70a893; build demo/live/staging, Ruff dan manifest lulus.
+- Dampak test TAMBAH. Browser penuh dan Full Regression exact-SHA tertunda; apply tetap HOLD.
+- Task managed by codex agent at 2026-11-30T22:13:38+07:00

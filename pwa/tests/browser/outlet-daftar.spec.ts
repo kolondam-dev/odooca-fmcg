@@ -1,4 +1,4 @@
-import { test, expect, checkIn, freshSnapshotMeta } from "./session-fixture";
+import { test, expect, checkIn, freshMockSnapshot } from "./session-fixture";
 import { MockProvider } from "../../src/data/mock";
 import { saveVisitPhoto } from "./visit-helpers";
 
@@ -9,9 +9,8 @@ async function serveSnapshot(
     page: import("@playwright/test").Page,
     change: (snapshot: Snapshot) => void,
 ) {
-    const snapshot = await new MockProvider("sales", true).snapshot();
+    const { snapshot, meta } = await freshMockSnapshot();
     change(snapshot);
-    const meta = freshSnapshotMeta();
     await page.route("**/api/v1/sync/snapshot", (route) =>
         route.fulfill({
             json: {

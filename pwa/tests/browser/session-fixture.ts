@@ -147,16 +147,18 @@ export const test = base.extend({
         await page.route("**/api/v1/me/bootstrap", async (route) => {
             if (new URL(route.request().url()).port !== "4173")
                 return route.fallback();
-            const provider = new MockProvider(
-                actors.get(page) ?? "sales",
-                true,
-            );
-            const identity = await provider.bootstrap();
             const date = await evalRetry(page, () =>
                 new Date().toLocaleDateString("en-CA", {
                     timeZone: "Asia/Makassar",
                 }),
             );
+            const provider = new MockProvider(
+                actors.get(page) ?? "sales",
+                true,
+                undefined,
+                date,
+            );
+            const identity = await provider.bootstrap();
             await route.fulfill({
                 json: {
                     ...identity,
@@ -169,17 +171,19 @@ export const test = base.extend({
         await page.route("**/api/v1/sync/snapshot", async (route) => {
             if (new URL(route.request().url()).port !== "4173")
                 return route.fallback();
-            const provider = new MockProvider(
-                actors.get(page) ?? "sales",
-                !strictPages.has(page),
-            );
-            const snapshot = await provider.snapshot();
             const now = await evalRetry(page, () => new Date().toISOString());
             const date = await evalRetry(page, () =>
                 new Date().toLocaleDateString("en-CA", {
                     timeZone: "Asia/Makassar",
                 }),
             );
+            const provider = new MockProvider(
+                actors.get(page) ?? "sales",
+                !strictPages.has(page),
+                undefined,
+                date,
+            );
+            const snapshot = await provider.snapshot();
             await route.fulfill({
                 json: {
                     ...snapshot,
@@ -293,7 +297,17 @@ export async function checkIn(page: Page) {
         .getByRole("region", { name: "Absensi foto dan lokasi" })
         .getByRole("button", { name: "Absen masuk", exact: true })
         .click();
-    await expect(clock).toBeVisible();
+    // The successful write can navigate back to Home before this assertion.
+    // Both the attendance record and Home's clock-out action prove check-in.
+    await expect
+        .poll(
+            async () =>
+                (await clock.isVisible()) ||
+                (await page
+                    .getByRole("button", { name: "Absen pulang", exact: true })
+                    .isVisible()),
+        )
+        .toBe(true);
 }
 
 /**
@@ -314,4 +328,16 @@ export function freshSnapshotMeta() {
         updatedAt: new Date(real + shift).toISOString(),
         businessDate: wita(real + shift),
     };
+}
+
+/** Build an overridden HTTP snapshot against the same shifted WITA date. */
+export async function freshMockSnapshot(actor = "sales") {
+    const meta = freshSnapshotMeta();
+    const snapshot = await new MockProvider(
+        actor,
+        true,
+        undefined,
+        meta.businessDate,
+    ).snapshot();
+    return { snapshot, meta };
 }

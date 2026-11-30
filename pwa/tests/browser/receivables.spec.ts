@@ -1,11 +1,10 @@
 import {
     checkIn,
     expect,
-    freshSnapshotMeta,
+    freshMockSnapshot,
     test,
     type Page,
 } from "./session-fixture";
-import { MockProvider } from "../../src/data/mock";
 import { saveVisitPhoto } from "./visit-helpers";
 
 const PELANGI = { latitude: 1.456, longitude: 124.84 };
@@ -75,11 +74,9 @@ for (const withAggregate of [false, true]) {
         page,
         context,
     }) => {
-        const snapshot = await new MockProvider("sales", true).snapshot();
+        const { snapshot, meta } = await freshMockSnapshot();
         const day = (n: number) => {
-            const [y, m, d] = freshSnapshotMeta()
-                .businessDate.split("-")
-                .map(Number);
+            const [y, m, d] = meta.businessDate.split("-").map(Number);
             return new Date(Date.UTC(y, m - 1, d + n))
                 .toISOString()
                 .slice(0, 10);
@@ -115,7 +112,6 @@ for (const withAggregate of [false, true]) {
                 invoices,
             },
         };
-        const meta = freshSnapshotMeta();
         await page.route("**/api/v1/sync/snapshot", (route) =>
             route.fulfill({
                 json: {

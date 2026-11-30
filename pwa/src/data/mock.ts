@@ -14,8 +14,8 @@ import { isDemoMode } from "../domain/running-mode";
 import { fieldBusinessDate } from "../domain/morning";
 
 /** Tanggal bisnis WITA bergeser n hari (data demo relatif agar tidak basi). */
-function dayOffset(n: number) {
-    const [y, m, d] = fieldBusinessDate().split("-").map(Number);
+function dayOffset(n: number, businessDate: string) {
+    const [y, m, d] = businessDate.split("-").map(Number);
     return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 const actors: Record<string, Omit<Identity, "businessDate">> = {
@@ -57,6 +57,7 @@ export class MockProvider implements FieldProvider {
             submit?: FieldProvider["submit"];
             submitWithEvidence?: FieldProvider["submitWithEvidence"];
         },
+        private fixtureBusinessDate?: string,
     ) {}
     get relaxedLocation(): boolean {
         return this._relaxedLocation !== undefined
@@ -67,9 +68,7 @@ export class MockProvider implements FieldProvider {
         if (this.authenticated) return this.authenticated.bootstrap();
         return {
             ...(actors[this.actor] ?? actors.sales),
-            businessDate: new Date().toLocaleDateString("en-CA", {
-                timeZone: "Asia/Makassar",
-            }),
+            businessDate: this.fixtureBusinessDate ?? fieldBusinessDate(),
         };
     }
     async snapshot(): Promise<Snapshot> {
@@ -97,6 +96,8 @@ export class MockProvider implements FieldProvider {
             };
         }
         const identity = await this.bootstrap();
+        const dueDate = (days: number) =>
+            dayOffset(days, identity.businessDate);
         return {
             catalog_version: 2,
             scope: {
@@ -260,7 +261,7 @@ export class MockProvider implements FieldProvider {
                 "demo-outlet-3": {
                     overdue_count: 2,
                     overdue_total: 1250000,
-                    oldest_due: dayOffset(-34),
+                    oldest_due: dueDate(-34),
                 },
             },
             outlet_receivables: {
@@ -269,7 +270,7 @@ export class MockProvider implements FieldProvider {
                     open_count: 4,
                     overdue_count: 2,
                     overdue_total: 1250000,
-                    oldest_due: dayOffset(-34),
+                    oldest_due: dueDate(-34),
                     truncated: false,
                     collect_today: {
                         window_days: 7,
@@ -281,8 +282,8 @@ export class MockProvider implements FieldProvider {
                         {
                             reference: "INV/2026/0412",
                             partner: "Minimarket Pelangi",
-                            invoice_date: dayOffset(-64),
-                            due_date: dayOffset(-34),
+                            invoice_date: dueDate(-64),
+                            due_date: dueDate(-34),
                             total: 750000,
                             balance: 750000,
                             overdue: true,
@@ -290,8 +291,8 @@ export class MockProvider implements FieldProvider {
                         {
                             reference: "INV/2026/0455",
                             partner: "Minimarket Pelangi",
-                            invoice_date: dayOffset(-48),
-                            due_date: dayOffset(-18),
+                            invoice_date: dueDate(-48),
+                            due_date: dueDate(-18),
                             total: 500000,
                             balance: 500000,
                             overdue: true,
@@ -299,8 +300,8 @@ export class MockProvider implements FieldProvider {
                         {
                             reference: "INV/2026/0501",
                             partner: "Minimarket Pelangi",
-                            invoice_date: dayOffset(-25),
-                            due_date: dayOffset(5),
+                            invoice_date: dueDate(-25),
+                            due_date: dueDate(5),
                             total: 300000,
                             balance: 300000,
                             overdue: false,
@@ -308,8 +309,8 @@ export class MockProvider implements FieldProvider {
                         {
                             reference: "INV/2026/0533",
                             partner: "Minimarket Pelangi",
-                            invoice_date: dayOffset(-10),
-                            due_date: dayOffset(20),
+                            invoice_date: dueDate(-10),
+                            due_date: dueDate(20),
                             total: 200000,
                             balance: 200000,
                             overdue: false,
