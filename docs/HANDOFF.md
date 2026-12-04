@@ -4,6 +4,11 @@
 - [F] **Bottom Sheet Overlays (`07, 13, 14, 16, 32, 33`)**: Terhubung via `open-overlay` (`360 ms` slide up, `addBackgroundOverlay: true`, `closeWhenClickOutside: true`).
 - [BU] Langkah selanjutnya: buka **`Odooca · Screens B`** (`aktif`) untuk verifikasi & perluasan flow end-to-end hingga mencakup seluruh **Layar 34–75** (termasuk `63–75`).
 
+## 2026-12-04 — [F] Desain Penpot: finalisasi master StockQuantityBadge (180×96, stroke 0.85, valign) (antigravity)
+
+- [F] **`StockQuantityBadge` (`02 · Components`)**: `VariantContainer` dipulihkan ke `180 × 96 px` (`clipContent: false`); varian **2-Tier** (`78 × 18 px`) & **3-Tier** (`112 × 18 px`) tampil utuh.
+- [F] **Kesetaraan Stroke & Valign**: Path ikon `box` & `tag` disetel `strokeWidth: 0.85` (objek stroke bersih, bebas bug *object-spread*), seimbang dengan simbol `@` (`fontSize: 9, SemiBold 600`), angka `fontSize: 8`, `lineHeight: 1`, `verticalAlign: center`. Diverifikasi via `export_shape`.
+
 ## 2026-11-29 — [F] Desain Penpot: File 1 tuntas (StockQuantityBadge 96/128, ListItem Trailing, Layar 21) (antigravity)
 
 - [F] **`02 · Components` → `StockQuantityBadge`**: Master **2-Tier** disetel **`96 × 18 px`**, **3-Tier** **`128 × 18 px`** (`VariantContainer 180 × 84`), dan instance di `ProductCard` (`Title 230 px`) terverifikasi muat utuh (`fitsInTitle: true`).

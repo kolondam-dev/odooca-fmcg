@@ -2476,3 +2476,9 @@
 - Menyetel fontSize: 8, fontWeight: 500, lineHeight: 1, verticalAlign: center pada seluruh angka Qty & '@', ikon 10x10 px, padding 6/2, columnGap 4, divider 1x8 px (2-Tier 78x18 px, 3-Tier 112x18 px).
 - Memverifikasi hasil visual langsung via export_shape (scale 4) pada master varian 3-Tier.
 - Task managed by antigravity-agent at 2026-12-04T14:31:00+07:00
+
+[2026-12-04T14:37:30+07:00] [INFO] Finalisasi VariantContainer & strokeWidth 0.85 pada master StockQuantityBadge
+- Memperbaiki VariantContainer StockQuantityBadge yang sempat terpotong (78x18 clipContent: true) menjadi 180x96 px (clipContent: false) sehingga varian 2-Tier (78x18) dan 3-Tier (112x18) tampil penuh.
+- Mengatasi bug Penpot object-spread pada nested component copy dengan menyetel objek strokes bersih strokeWidth: 0.85 pada path ikon box (Tier 1) & tag (Tier 2), seimbang dengan simbol '@' (fontSize 9, SemiBold 600).
+- Verifikasi visual via export_shape (scale 2) lolos; branch agen/android-design-screens-b siap push ke origin.
+- Task managed by antigravity-agent at 2026-12-04T14:37:30+07:00
