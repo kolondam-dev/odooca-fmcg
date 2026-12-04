@@ -2470,3 +2470,9 @@
 - 04 · Screens → Screen / 21 Beranda sesi aktif: menyesuaikan label 'Order terkonfirmasi' pada kartu statistik ke-3 (fontSize 12, lebar 84 px) agar tidak terpotong di tepi kanan kartu 110 px.
 - Kedua file desain (Odooca-FMCG Field Apps & Odooca · Screens B) kini 100% selaras; pengguna tinggal klik Update library sekali di Odooca · Screens B bila diminta Penpot.
 - Task managed by antigravity-agent at 2026-11-29T23:10:20+07:00
+
+[2026-12-04T14:31:00+07:00] [INFO] Penyempurnaan stroke weight & valign master StockQuantityBadge di 02 · Components
+- Menyetel strokeWidth path ikon box (Tier 1) & tag (Tier 2) dari 2.0 menjadi 0.9 agar seimbang dengan simbol '@' (Tier 3) yang disetel fontSize 9 & fontWeight 600 (SemiBold).
+- Menyetel fontSize: 8, fontWeight: 500, lineHeight: 1, verticalAlign: center pada seluruh angka Qty & '@', ikon 10x10 px, padding 6/2, columnGap 4, divider 1x8 px (2-Tier 78x18 px, 3-Tier 112x18 px).
+- Memverifikasi hasil visual langsung via export_shape (scale 4) pada master varian 3-Tier.
+- Task managed by antigravity-agent at 2026-12-04T14:31:00+07:00
