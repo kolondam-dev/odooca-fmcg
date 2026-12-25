@@ -999,3 +999,8 @@
 - Lead 1dab075, base Dev c616b2a. Adopsi #224 5246e66 identik lalu delta Room khusus tes. Dampak TAMBAH.
 - Rollback dan retry intent identik, kontrol foto dan owner kedua. Gate statis adopsi 43 lulus. [BU] Gradle 9.9.1 gagal unduh sebelum tes. S2–S4 menunggu Lead.
 - Task managed by codex agent at 2026-12-25T08:31:36+07:00
+
+[2026-12-25T16:43:25+07:00] [INFO] Android Dev — Bekukan skema Room v1 sebelum persistensi draf
+- Lead ec1c7d8, basis Dev 97001cf. Dua ekspor KSP bersih identik dengan tiga tabel. SHA-256 dcf229ba9785f4626e33e60c5b49229a8fb6c97e5a04602db4ee44e0fa214544.
+- Dampak CUKUP untuk pin v1. Tanpa perubahan runtime. [BU] Migrasi dan pemulihan draf menunggu review Lead.
+- Task managed by codex agent at 2026-12-25T16:43:25+07:00

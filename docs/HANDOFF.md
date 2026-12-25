@@ -1,3 +1,9 @@
+## 2026-12-25 — Android Dev · Pin skema Room v1
+
+- [F] Arahan Lead ec1c7d84c93bc99598fb10a08f45a7a7390e4b12. Basis Dev 97001cf314798de1dd34da70a3f77e9f9deb016a. Keluaran asli [1.json](../android/core/data/schemas/com.kolondam.odooca.field.data.db.OdoocaDatabase/1.json) dari dua worktree bersih terpisah B dan C. Dari android jalankan `./gradlew :core:data:kspDebugKotlin --no-build-cache --rerun-tasks --max-workers=3 --console=plain`. Keduanya menjalankan 8 tugas, cmp B/C identik.
+- [F] Temurin 17.0.21.1+2, Gradle 9.9.1, AGP 9.5.1, Kotlin 2.4.21, KSP 2.3.14, Room 2.8.5, Android 37.0 revisi 2, Build Tools 36.0.0. Versi 1, tabel snapshot, outlet, outbox. identityHash c48a7f13faa937640e4535d083f33c6c. SHA-256 dcf229ba9785f4626e33e60c5b49229a8fb6c97e5a04602db4ee44e0fa214544.
+- CUKUP untuk pin v1. Tanpa perubahan runtime. [BU] Migrasi, isolasi draf dan force-close menunggu review Lead sebelum v2. Pertahankan pengecualian backup cloud dan transfer perangkat untuk berkas serta database.
+
 ## 2026-12-25 — Android Dev · DEV-03B S1 · checkpoint parsial
 
 - [F] Lead 1dab075 (handover ee863e0, S1–S4 24b44e6). Branch agen/android-dev-Codex-Mobile-Native, base c616b2aa94ac3455900fc07167773c529a8eaee1. Main 1d7cf19 dibaca, tanpa sinkronisasi. #217 tetap terpisah. HEAD checkpoint = commit entri ini.
