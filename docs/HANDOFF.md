@@ -1,9 +1,22 @@
+## 2026-12-25T13:49:18+07:00 — Android Lead · sinkronisasi draft #225
+
+- [F] Parent pertama d8083297c86e561e9df10f2d59e3da3498017124, kedua main d8ebcfbccc900f52eaec9ba647f8d40567e93537. Pertahankan SDK 37.1 main dan api(project(":core:domain")) dari draft. Kode, aset dan pilihan eksplisit A/B/C dengan default B tetap identik.
+- Dampak tes TETAP. [BU] CI otomatis, XML dua StockCatalogTest dan empat StockQuantityTest setelah kendala Maven 429. Layout fisik, TalkBack dan perangkat belum diuji.
+
 ## 2026-12-25T09:33:14+07:00 — Supervisi Dependabot #221–223 (Codex)
 
 - [F] #222 UI Automator 2.4.1 (1d7cf19, 7/7) dan #223 Actions F4 (954f565, 8/8) merged. F4 run 51699813092 PASS, rollback digest cocok. Dampak tes CUKUP untuk scope dependensi tersebut.
 - [F] #221 Compose BOM 2026.12.00 memerlukan penyesuaian compileSdk ke 37.1. Runner mengonfirmasi Pkg.Revision=1. minSdk 24 dan targetSdk 35 tetap.
 - SESUAIKAN tes kontrak SDK. Tes lokal menerima 37.1 dan menolak app 37.0. Planner memilih semua suite akibat workflow Android, unknown kosong.
 - [BU] Tunggu CI integrasi main 954f565. Emulator API 24/35 dan perangkat memerlukan bukti terpisah. Tanpa deploy.
+
+## 2026-12-25 — Android StockQuantityBadge · checkpoint implementasi (Codex; patch lokal)
+
+- [F] Main `cdb47cd82c312df591967b5efef4f211fbe9a92e`, Lead `07bd6fd`, Dev `c616b2a`, Design `ef604a5`/Screens B `244c32f`, #217 `5d44c4d`. [Figma base komponen](https://www.figma.com/design/QpE2uGpJEiiNCLsWwJLxMB?node-id=6-149) dikonfirmasi get_design_context/screenshot: A compact, B label default, C strip, masing-masing 2/3 tier. Scope tidak menyentuh DEV-03B.
+- [F] Domain mapper dekomposisi satu stok free setelah reservasi dari basis carton × ratio pcs; zero eksplisit tetap tampil; null, invalid basis/ratio, negatif, pecahan pcs nyata atau magnitudo tidak aman menghasilkan unknown. Pack=carton sah sebagai alias (2 tier sesuai PWA splitUnits); carton=1 ditandai unsupported display, tidak disamakan dengan stok unknown. Label carton_label/pack_label/unit_label opsional dari kontrak dipertahankan; main Odoo belum mengirimnya, sehingga label neutral default/caller tetap eksplisit. DTO menyimpan basis/ratio, dan seam cache raw JSON memeriksa owner/company/version/hari; tidak ada migrasi atau perubahan backend. Cache bukan janji reservasi.
+- [F] Compose memakai token/Inter, enam vector dari SVG tepat sumber Figma (dimensi/path/stroke audit PASS), pilihan presentation dan label eksplisit per caller, layout min-size/wrap dan semantics satu konteks stok. Bukan tombol atau auto-switch. Belum ada layar katalog ProductCard di main, sehingga tidak membuat flow UI baru; seam dapat dipakai saat Dev-05A/D01 terkait disetujui.
+- [F] Kotlin 2.4.21 compiler + JUnit langsung: 4 test domain mapper PASS, 2 test DTO/cache decoder PASS dengan serialization 1.13.0 dan Room annotations 2.8.5, sumber kandidat persis. Ini bukan tes Room file-backed/Robolectric/Gradle. Manifest 16 addon PASS; planner memilih Android. Dampak test **TAMBAH**.
+- [BU] Gradle target domain/data/designsystem berhenti unduhan wrapper 9.9.1 (Network is unreachable) sebelum konfigurasi; SDK tidak tersedia. Build Compose, runtime cache/owner switching, screenshot/dp parity 320/360 + font scale 200%, TalkBack serta accessibilitas perangkat menunggu gate Android. #217 tetap DRAFT/HOLD. Tidak ada commit/push/PR/merge/dispatch/deployment.
 
 ## 2026-11-29 — [A] PR #220: sinkron main 96e79ac (claude-dev)
 
