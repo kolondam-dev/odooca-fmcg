@@ -1,3 +1,9 @@
+## 2026-12-24 — DEV-03B · checkpoint atomisitas pasangan antrean (Codex; patch lokal)
+
+- [F] Basis main `cdb47cd82c312df591967b5efef4f211fbe9a92e`, arahan Lead `07bd6fd`, cek checkpoint Dev `c616b2a` dan PR #217 `5d44c4d`. Scope independen dari DEV-03A dan Railway.
+- [F] Tambah dua test file-backed Room pada `VisitStorageIntegrationTest`: duplicate command sebagai kegagalan insert kedua tidak meninggalkan row evidence baru, row lama/pemilik lain tidak berubah; enqueue positif mempertahankan dua row dengan dependensi, hash dan foto setelah DB dibuka ulang. Test-only; tidak mengubah runtime, schema, kontrak atau kebijakan retention. Dampak test **TAMBAH**.
+- [BU] `./gradlew --no-daemon :core:data:testDebugUnitTest --tests '*VisitStorageIntegrationTest'` berhenti pada unduhan wrapper Gradle 9.9.1 (Network is unreachable), sebelum konfigurasi; belum ada bukti kompilasi/test pass. Manifest lulus. Menunggu review dan CI Android pada sumber kandidat; media orphan/retention, disk penuh, migrasi dan replay lintas crash masih scope terpisah. PR #217 tetap DRAFT/HOLD. Tidak ada push, dispatch, merge atau deployment.
+
 ## 2026-11-29 — [A] PR #220: sinkron main 96e79ac (claude-dev)
 
 - [F] Rebase di atas `96e79ac` (konflik hanya `docs/HANDOFF.md`, kedua sisi dipertahankan); planner `unknown` kosong. CI diulang pada SHA hasil sinkronisasi. Tanpa perubahan kode produksi. `collection_v2` tetap OFF.
