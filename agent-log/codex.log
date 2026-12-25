@@ -982,3 +982,10 @@
 - [F] Regresi satu program IDR dengan SO dan klaim selesai dalam IDR dan USD.
 - [BU] Runtime Odoo menunggu CI HEAD baru.
 - Task managed by codex agent at 2026-11-29T17:46:39+07:00
+
+[2026-12-25T07:45:34+07:00] [INFO] StockQuantityBadge checkpoint implementasi Android
+- [F] Base main cdb47cd82c312df591967b5efef4f211fbe9a92e; Lead 07bd6fd, Dev c616b2a, Design ef604a5/Screens B 244c32f, #217 5d44c4d dilihat; jalur baru terpisah dari DEV-03B.
+- [F] Peta quantity dari carton-equivalent sesudah reserved, packaging eksplisit; null/invalid unknown, zero tampil, alias pack=carton valid 2-tier; carton=1 unsupported display. DTO + raw cache owner/company, tanpa skema/kontrak backend baru.
+- [F] Compose A/B(default)/C sesuai Figma 6:149 dan enam aset vector; pilihan caller, wrapping, semantik. Kotlin compiler 2.4.21 + JUnit langsung 4 mapper/2 DTO-cache PASS; bukan Gradle/Robolectric.
+- [BU] Gradle wrapper download Network is unreachable, SDK belum tersedia; compile Compose, cold Room runtime, visual, TalkBack, integration product card belum teruji. #217 HOLD; tidak ada push/merge/deploy/dispatch.
+- Task managed by codex agent at 2026-12-25T07:45:34+07:00

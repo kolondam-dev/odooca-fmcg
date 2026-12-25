@@ -8,9 +8,14 @@ import com.kolondam.odooca.field.data.network.OdoocaApi
 import com.kolondam.odooca.field.data.network.OutletDto
 import com.kolondam.odooca.field.data.network.SnapshotDto
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class SnapshotRepository(private val api: OdoocaApi, private val db: OdoocaDatabase) {
     fun observeSnapshot(ownerId: String): Flow<SnapshotEntity?> = db.snapshots().observe(ownerId)
+
+    /** Same raw v2 snapshot used on a cold start; scope checked again before exposing stock. */
+    fun observeStockCatalog(ownerId: String, companyId: String): Flow<CachedStockCatalog?> =
+        observeSnapshot(ownerId).map { it?.stockCatalogFor(ownerId, companyId) }
 
     fun observeOutlets(ownerId: String): Flow<List<OutletEntity>> = db.outlets().observe(ownerId)
 

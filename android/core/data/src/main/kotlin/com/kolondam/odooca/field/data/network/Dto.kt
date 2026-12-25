@@ -47,6 +47,13 @@ data class OutletDto(
 )
 
 @Serializable
+data class PackagingDto(
+    val carton: Int? = null,
+    val pack: Int? = null,
+    val pcs: Int? = null,
+)
+
+@Serializable
 data class ProductDto(
     val id: String,
     val name: String,
@@ -54,7 +61,12 @@ data class ProductDto(
     val principal: String = "",
     val unit: String = "",
     val price: Double = 0.0,
-    val stock: Double = 0.0,
+    val stock: Double? = null,
+    @SerialName("stock_basis") val stockBasis: String? = null,
+    val packaging: PackagingDto? = null,
+    @SerialName("carton_label") val cartonLabel: String? = null,
+    @SerialName("pack_label") val packLabel: String? = null,
+    @SerialName("unit_label") val unitLabel: String? = null,
 )
 
 /** `GET /api/v1/sync/snapshot` (bagian yang dipakai fondasi; field lain diabaikan dulu). */

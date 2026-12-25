@@ -22,6 +22,7 @@ kotlin {
 }
 
 dependencies {
+    api(project(":core:domain"))
     val bom = platform(libs.androidx.compose.bom)
     implementation(bom)
     api(libs.androidx.compose.ui)
