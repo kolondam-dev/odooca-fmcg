@@ -82,7 +82,7 @@ verify_revision() {
     fi
 }
 verify_revision cmdline-tools/19.0 19.0
-verify_revision platforms/android-37.1 2
+verify_revision platforms/android-37.1 1
 verify_revision build-tools/36.0.0 36.0.0
 verify_revision platform-tools 37.0.3
 verify_revision emulator 37.3.10

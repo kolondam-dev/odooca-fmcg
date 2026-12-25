@@ -61,7 +61,7 @@ class TestAndroidBootstrapContract(unittest.TestCase):
                 self.assertEqual(expected, installed, f"{module}: wrong SDK in {job}")
 
         smoke = (ANDROID / "tools" / "emulator_smoke.sh").read_text(encoding="utf-8")
-        self.assertIn(f"verify_revision platforms/android-{platforms['emulator-smoke']} 2", smoke)
+        self.assertIn(f"verify_revision platforms/android-{platforms['emulator-smoke']} 1", smoke)
         self.assertIn("verify_revision build-tools/36.0.0 36.0.0", smoke)
         self.assertIn("android/gradle/wrapper/gradle-wrapper.properties", smoke)
 

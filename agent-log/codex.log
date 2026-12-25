@@ -982,3 +982,10 @@
 - [F] Regresi satu program IDR dengan SO dan klaim selesai dalam IDR dan USD.
 - [BU] Runtime Odoo menunggu CI HEAD baru.
 - Task managed by codex agent at 2026-11-29T17:46:39+07:00
+
+[2026-12-25T09:33:14+07:00] [INFO] Supervisi Dependabot #221–223
+- [F] #222 UI Automator 2.4.1 (1d7cf19, 7/7) dan #223 Actions F4 (954f565, 8/8) merged. F4 run 51699813092 PASS, rollback digest cocok. Dampak tes CUKUP untuk scope dependensi tersebut.
+- [F] #221 Compose BOM 2026.12.00 memerlukan penyesuaian compileSdk ke 37.1. Runner mengonfirmasi Pkg.Revision=1. minSdk 24 dan targetSdk 35 tetap.
+- SESUAIKAN tes kontrak SDK. Tes lokal menerima 37.1 dan menolak app 37.0. Planner memilih semua suite akibat workflow Android, unknown kosong.
+- [BU] Tunggu CI integrasi main 954f565. Emulator API 24/35 dan perangkat memerlukan bukti terpisah. Tanpa deploy.
+- Task managed by codex agent at 2026-12-25T09:33:14+07:00
