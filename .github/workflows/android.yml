@@ -175,10 +175,12 @@ jobs:
         with:
           packages: ""
       - name: Install pinned Android SDK components
-        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Verify Android platform revision for emulator smoke
+        run: grep -Fx 'Pkg.Revision=1' "$ANDROID_HOME/platforms/android-37.1/source.properties"
       - name: Run Room and session data-layer tests
         working-directory: android
         run: ./gradlew --no-daemon :core:data:testDebugUnitTest
@@ -209,7 +211,7 @@ jobs:
         with:
           packages: ""
       - name: Install pinned Android SDK components
-        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
@@ -415,7 +417,7 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: ""
-      - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+      - run: sdkmanager "platforms;android-37.1" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: true
