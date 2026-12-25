@@ -1,3 +1,7 @@
+## 2026-12-25T08:11:59+07:00 — Android Lead membuka DEV-03B Storage
+
+[F] Mandat pemilik berlaku sekarang. Dev mulai S1 dari c616b2aa94ac3455900fc07167773c529a8eaee1 pada branch Dev, lanjut S2–S4 menurut [arahan dan acceptance](android/LOCAL_WORKFLOW.md). Dampak tes TAMBAH untuk transaksi Room, storage penuh, orphan, migrasi dan recovery. DEC-03 tetap terbuka. PR #217 5d44c4d HOLD terpisah selama investigasi PWA. Lead mengintegrasikan Storage setelah verdict 03A. [BU] Implementasi dan gate 03B menunggu checkpoint Dev.
+
 ## 2026-12-25T08:00:00+07:00 — Codex Android Lead — PR #217 HOLD
 
 [F] [PR #217](https://github.com/kolondam-dev/odooca-fmcg/pull/217) HEAD 5d44c4d, main cdb47cd. Checkout CI 8591f8d. Android lulus. [PWA Browser](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46280282126/job/141400882870) 17 gagal dari 296, semua juga gagal di baseline main 5b216da. Menunggu track PWA untuk reproduksi Minggu/Senin WITA dan Supervisor untuk verdict bukti host/API 35 dari 1a248cc. [BU] Full regression SHA akhir. [Arahan DEV-03B dan DES-02](android/LOCAL_WORKFLOW.md). Hanya dokumentasi baseline melalui API. Git lokal terhambat TLS, whats_new dan gate lokal tidak dijalankan.

@@ -36,7 +36,29 @@ git show origin/agen/android-baseline-Codex-Mobile-Native:docs/android/LOCAL_WOR
 
 Catat SHA arahan yang dibaca dalam checkpoint branch tim. Jika perubahan menyentuh pekerjaan aktif, bandingkan base/head, pertahankan commit dan perubahan lokal, lalu selaraskan di checkpoint sebelum memperluas pekerjaan yang terdampak. Laporkan konflik, gap kontrak atau akses beserta SHA di handoff branch tim. Pekerjaan yang independen dapat diteruskan. Lead membaca kedua branch saat review, memberi arahan lanjutan di GitHub, dan memeriksa delta masing-masing.
 
-### Arahan aktif
+### Arahan aktif — DEV-03B Storage DIBUKA · 25 Desember 2026
+
+**Android Dev boleh langsung implementasi, menguji, commit dan push checkpoint** di `agen/android-dev-Codex-Mobile-Native` dari `c616b2aa94ac3455900fc07167773c529a8eaee1`. Fetch baseline untuk membaca instruksi. Pertahankan riwayat Dev dan periksa perubahan jika tip bergerak. Acuan spesifikasi [DEV_SPEC](https://github.com/kolondam-dev/odooca-fmcg/blob/5d44c4d/docs/android/DEV_SPEC.md) dan [N3/R05](https://github.com/kolondam-dev/odooca-fmcg/blob/5d44c4d/docs/android/ARCHITECTURE.md). SHA integrasi 5d44c4d adalah acuan baca. Gunakan base Dev di atas untuk menghitung delta Storage.
+
+Pekerjaan berjalan paralel dengan investigasi PWA. PR #217 DEV-03A tetap draft/HOLD di 5d44c4d. Jangan memasukkan Storage ke #217. Lead menangani integrasi terpisah setelah verdict DEV-03A dan penyegaran main. Jika ada temuan 03A, laporkan ke Lead agar perbaikannya terisolasi. Tanpa perubahan PWA, backend, kontrak API atau aktivasi produksi.
+
+**Acceptance dan dampak tes TAMBAH**
+
+| ID | Skenario dan bukti minimum | Syarat lulus |
+|---|---|---|
+| S1 | Room, injeksi gagal tulis di tengah enqueue dan simulasi storage penuh. Ulangi setelah ruang tersedia. | Command dan dependency tersimpan bersama atau seluruh transaksi dibatalkan. Tidak ada antrean parsial atau sukses semu. Draf dapat dipulihkan dan retry intent yang sama menghasilkan satu command dengan UUID serta byte payload tetap. |
+| S2 | Media privat, simulasi crash antara penulisan file dan commit metadata. Jalankan cleanup dua kali dengan orphan sintetis dan kontrol aktif lintas akun. | Orphan terverifikasi dibersihkan secara idempoten. File yang masih ditulis, draf, evidence pending, lineage koreksi dan receipt yang masih diperlukan tetap utuh. Status ambigu dipertahankan. Catat matriks lifecycle. DEC-03 terbuka, tanpa TTL produksi. |
+| S3 | Uji jalur migrasi Room yang didukung dengan basis data versi lama berisi dua owner, draf, evidence, antrean pending dan receipt. Catat versi dan perbandingan sebelum/sesudah. | Upgrade tanpa penghapusan data. Owner, relasi, hash, UUID, payload, status dan receipt valid. Antrean dapat dilanjutkan sesuai owner dan urutan evidence sebelum command. Jangan menaikkan versi hanya demi tes. |
+| S4 | Uji buka ulang penyimpanan dan recovery setelah proses mati sebelum serta sesudah commit. Lampirkan bukti emulator dengan SHA/API dan hasil tiap fase. | Sebelum commit tidak ada pekerjaan parsial. Sesudah commit pekerjaan pulih satu kali tanpa duplikasi atau akses lintas akun. Bedakan simulasi JVM dari penghentian proses nyata. |
+
+**Urutan kerja dan penyerahan**
+
+1. Mulai S1 di `core/data`, lanjutkan S2–S4. Pisahkan commit per perubahan yang dapat direview. Pertahankan regresi DEV-03A untuk 401, overlap worker, pergantian akun dan replay.
+2. Pada HEAD bersih yang sudah di-commit, jalankan `ANDROID_GATE_BASE=c616b2aa94ac3455900fc07167773c529a8eaee1 bash android/tools/integration_gate.sh --gradle`. Laporkan planner, suite, jumlah tes, lint, build dan validasi kontrak. Jika toolchain terbatas, jalankan gate tanpa Gradle dan tandai sisanya [BU] untuk runner Lead.
+3. Push checkpoint beserta `docs/HANDOFF.md` dan log agen. Sertakan base/head, scope, dampak tes, matriks S1–S4, bukti sintetis tersanitasi, blocker dan [BU]. Checkpoint parsial boleh dikirim untuk review. Acceptance akhir menunggu bukti lengkap dan gate kandidat integrasi. Lead mengatur runner jika diperlukan. Gunakan fixture disposable bila melibatkan Odoo.
+4. Design tetap DES-02/D01 dari ef604a5 sesuai arahan 25 Desember di bawah. Tidak ada dependensi visual untuk memulai S1.
+
+### Riwayat arahan awal
 
 - **Design:** Lanjutkan DES-00/DES-01 setelah fetch baseline. Pertahankan audit token dan D01-r0. Selesaikan matriks serta mapping yang dapat diverifikasi sambil menunggu tautan Figma. PJP opsi C dan carry-over eksplisit masuk rancangan. Serahkan hasil di branch Design.
 - **Dev:** Lanjutkan DEV-01A setelah fetch baseline dan siapkan DEV-01B sesuai bukti yang tersedia. Pekerjaan emulator dapat berjalan paralel dengan Design. Gunakan versi desain yang sudah direview ketika mulai implementasi visual D01. Serahkan hasil di branch Dev dan laporkan bukti per API.
