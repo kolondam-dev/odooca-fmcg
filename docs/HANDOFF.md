@@ -1,3 +1,15 @@
+## 2026-12-25T13:40:54+07:00 — Android Lead · sinkronisasi draft #224
+
+- [F] Parent pertama ead8cff5929ac10255394952dcbd026d810a6974, kedua main d8ebcfbccc900f52eaec9ba647f8d40567e93537. Seluruh entri HANDOFF dan log dipertahankan. Delta kode hanya VisitStorageIntegrationTest.kt dari Dev 97001cf. Dampak tes TAMBAH untuk rollback dan retry saat SQLiteFullException sintetis.
+- [BU] CI pada checkout baru, XML 3 VisitStorageIntegrationTest dan 6 OutboxSessionIntegrationTest. Draf di memori. Pemulihan proses masuk S4. #217 tetap HOLD dan #225 terpisah.
+
+## 2026-12-25T09:33:14+07:00 — Supervisi Dependabot #221–223 (Codex)
+
+- [F] #222 UI Automator 2.4.1 (1d7cf19, 7/7) dan #223 Actions F4 (954f565, 8/8) merged. F4 run 51699813092 PASS, rollback digest cocok. Dampak tes CUKUP untuk scope dependensi tersebut.
+- [F] #221 Compose BOM 2026.12.00 memerlukan penyesuaian compileSdk ke 37.1. Runner mengonfirmasi Pkg.Revision=1. minSdk 24 dan targetSdk 35 tetap.
+- SESUAIKAN tes kontrak SDK. Tes lokal menerima 37.1 dan menolak app 37.0. Planner memilih semua suite akibat workflow Android, unknown kosong.
+- [BU] Tunggu CI integrasi main 954f565. Emulator API 24/35 dan perangkat memerlukan bukti terpisah. Tanpa deploy.
+
 ## 2026-12-24 — DEV-03B · checkpoint atomisitas pasangan antrean (Codex; patch lokal)
 
 - [F] Basis main `cdb47cd82c312df591967b5efef4f211fbe9a92e`, arahan Lead `07bd6fd`, cek checkpoint Dev `c616b2a` dan PR #217 `5d44c4d`. Scope independen dari DEV-03A dan Railway.

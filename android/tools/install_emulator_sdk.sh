@@ -21,7 +21,7 @@ install_archive commandlinetools-linux-13114758_latest.zip \
 mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/19.0"
 manager="$ANDROID_SDK_ROOT/cmdline-tools/19.0/bin/sdkmanager"
 (set +o pipefail; yes | "$manager" --licenses >/dev/null)
-"$manager" --channel=0 "platforms;android-37.0" "build-tools;36.0.0"
+"$manager" --channel=0 "platforms;android-37.1" "build-tools;36.0.0"
 
 # Install the exact host tools and image archives to avoid rolling packages
 # and the API 35 image pulling a second emulator through SDK Manager.
