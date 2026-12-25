@@ -2,7 +2,12 @@ package com.kolondam.odooca.field.data.repo
 
 import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
+import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.SupportSQLiteStatement
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.kolondam.odooca.field.data.db.OdoocaDatabase
 import com.kolondam.odooca.field.data.network.ApiConfig
@@ -71,9 +76,10 @@ class VisitStorageIntegrationTest {
         photo.delete()
     }
 
-    private fun openDatabase() {
+    private fun openDatabase(fault: FullOnCommand? = null) {
         database = Room.databaseBuilder(context, OdoocaDatabase::class.java, databaseName)
             .allowMainThreadQueries()
+            .apply { if (fault != null) openHelperFactory(fault) }
             .build()
         val store = SessionStore(context, object : SecretCipher {
             override fun encrypt(plain: String) = plain
@@ -153,5 +159,124 @@ class VisitStorageIntegrationTest {
         assertEquals(PhotoHash.sha256Hex(bytes), ref.getValue("packageHash").jsonPrimitive.content)
         assertContentEquals(bytes, File(assertNotNull(evidence.filePath)).readBytes())
         assertEquals(emptyList(), database.outbox().all("B"))
+    }
+
+    // Fail at the SQLite statement boundary, inside the real Room transaction.
+    // The fault is scoped to one database and one command, never to the host filesystem.
+    private class FullOnCommand(
+        val commandId: String,
+        val evidenceId: String,
+    ) : SupportSQLiteOpenHelper.Factory {
+        var attemptedPayload: ByteArray? = null
+
+        override fun create(configuration: SupportSQLiteOpenHelper.Configuration): SupportSQLiteOpenHelper {
+            val helper = FrameworkSQLiteOpenHelperFactory().create(configuration)
+            return object : SupportSQLiteOpenHelper by helper {
+                override val writableDatabase: SupportSQLiteDatabase
+                    get() = intercept(helper.writableDatabase)
+
+                override val readableDatabase: SupportSQLiteDatabase
+                    get() = intercept(helper.readableDatabase)
+            }
+        }
+
+        private fun intercept(db: SupportSQLiteDatabase) = object : SupportSQLiteDatabase by db {
+            override fun compileStatement(sql: String): SupportSQLiteStatement {
+                val statement = db.compileStatement(sql)
+                if (!sql.trimStart().startsWith("INSERT", ignoreCase = true) ||
+                    !sql.contains("outbox", ignoreCase = true)
+                ) return statement
+                return object : SupportSQLiteStatement by statement {
+                    private val strings = mutableMapOf<Int, String>()
+
+                    override fun bindString(index: Int, value: String) {
+                        statement.bindString(index, value)
+                        strings[index] = value
+                    }
+
+                    override fun clearBindings() {
+                        strings.clear()
+                        statement.clearBindings()
+                    }
+
+                    private fun checkSpace() {
+                        if (commandId !in strings.values) return
+                        check(db.inTransaction())
+                        db.query("SELECT id FROM outbox WHERE id = ?", arrayOf(evidenceId)).use {
+                            check(it.moveToFirst())
+                        }
+                        attemptedPayload = strings.values.single { it.startsWith("{") && commandId in it }
+                            .encodeToByteArray()
+                        throw SQLiteFullException("S1 synthetic full on command insert")
+                    }
+
+                    override fun execute() {
+                        checkSpace()
+                        statement.execute()
+                    }
+
+                    override fun executeInsert(): Long {
+                        checkSpace()
+                        return statement.executeInsert()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun fullOnCommandRollsBackEvidenceAndRetryPersistsSameIntentExactlyOnce(): Unit = runBlocking {
+        val commandId = UUID.randomUUID().toString()
+        val evidenceId = UUID.randomUUID().toString()
+        val draft = capture(evidenceId)
+        val otherId = UUID.randomUUID().toString()
+        outbox.enqueueCommand("B", otherId, """{"client_uuid":"$otherId"}""", nowMs = now)
+        val other = assertNotNull(database.outbox().get(otherId)).copy(
+            state = CommandState.ACCEPTED.name,
+            receiptReference = "R-$otherId",
+            receiptJson = """{"client_uuid":"$otherId","status":"accepted","reference":"R-$otherId"}""",
+        )
+        database.outbox().update(other)
+        val pendingId = UUID.randomUUID().toString()
+        outbox.enqueueCommand("B", pendingId, """{"client_uuid":"$pendingId"}""", nowMs = now + 2)
+        val otherRows = listOf(other, assertNotNull(database.outbox().get(pendingId)))
+        val fault = FullOnCommand(commandId, evidenceId)
+        database.close()
+        openDatabase(fault)
+
+        suspend fun submit() = visit.queueCheckIn("A", now, commandId, draft, photo, visitContext)
+        suspend fun assertRolledBack() {
+            assertNull(database.outbox().get(evidenceId))
+            assertNull(database.outbox().get(commandId))
+            assertEquals(emptyList(), database.outbox().all("A"))
+            assertEquals(otherRows, database.outbox().all("B"))
+            assertEquals(capture(evidenceId), draft)
+            assertContentEquals(bytes, photo.readBytes())
+        }
+
+        assertFailsWith<SQLiteFullException> { submit() }
+        val attempted = assertNotNull(fault.attemptedPayload)
+        assertRolledBack()
+        reopen() // Remove the fault, keeping the same DB, photo, capture, UUIDs and timestamp.
+        assertRolledBack()
+        val result = assertIs<BuildResult.Ok>(submit())
+        assertContentEquals(attempted, result.json.encodeToByteArray())
+
+        reopen()
+        val rows = database.outbox().all("A")
+        assertEquals(listOf(evidenceId, commandId), rows.map { it.id })
+        val (evidence, command) = rows
+        assertEquals(QueueKind.EVIDENCE.name, evidence.kind)
+        assertEquals(QueueKind.COMMAND.name, command.kind)
+        assertEquals(photo.absolutePath, evidence.filePath)
+        assertEquals("""["$evidenceId"]""", command.dependsOnJson)
+        assertContentEquals(attempted, command.payload.encodeToByteArray())
+        for (row in rows) {
+            assertEquals("A", row.ownerId)
+            assertEquals(CommandState.QUEUED.name, row.state)
+            assertNull(row.receiptJson)
+        }
+        assertEquals(otherRows, database.outbox().all("B"))
+        assertContentEquals(bytes, photo.readBytes())
     }
 }
