@@ -50,11 +50,13 @@ class TestAndroidBootstrapContract(unittest.TestCase):
 
         for module in ("app", "core/data", "core/designsystem"):
             source = (ANDROID / module / "build.gradle.kts").read_text(encoding="utf-8")
-            match = re.search(r"compileSdk\s*=\s*(\d+)", source)
-            self.assertIsNotNone(match, f"compileSdk missing in {module}")
-            major = match.group(1)
-            # From API 37 AGP resolves the major to the .0 SDK package.
-            expected = f"{major}.0" if int(major) >= 37 else major
+            match = re.search(
+                r"compileSdk\s*\{\s*version\s*=\s*release\((\d+)\)\s*"
+                r"\{\s*minorApiLevel\s*=\s*(\d+)\s*\}\s*\}",
+                source,
+            )
+            self.assertIsNotNone(match, f"compileSdk major/minor missing in {module}")
+            expected = ".".join(match.groups())
             for job, installed in platforms.items():
                 self.assertEqual(expected, installed, f"{module}: wrong SDK in {job}")
 

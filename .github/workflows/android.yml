@@ -179,6 +179,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Report Android platform revision
+        run: grep '^Pkg.Revision' "$ANDROID_HOME/platforms/android-37.1/source.properties"
       - name: Run Room and session data-layer tests
         working-directory: android
         run: ./gradlew --no-daemon :core:data:testDebugUnitTest
