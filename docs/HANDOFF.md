@@ -1,3 +1,7 @@
+## 2026-12-25T15:20:56+07:00 — Android Lead menetapkan pemulihan draf opsi A
+
+[F] Franky menyetujui pemulihan sebelum Submit untuk owner yang sama. [Arsitektur dan urutan Dev](android/LOCAL_WORKFLOW.md) dari 97001cf. Bekukan v1 sebelum Room v2 aditif. [BU] A01/A02/A06/A10/A11 dan force-close nyata. S2 cleanup HOLD. Dampak tes TAMBAH pada Dev. Lead hanya dokumentasi.
+
 ## 2026-12-25T13:46:19+07:00 — Lead Android menerima S1 terbatas pada draft #224
 
 [F] Head 6d44b605, checkout 1dc91452, run 51741449101. XML 3+6 lulus. [BU] Perangkat, process death, disk penuh fisik serta gate Dev. [Mandat S2](android/LOCAL_WORKFLOW.md) mulai baca-saja dari 97001cf. Dampak tes TAMBAH pada kandidat Dev, checkpoint Lead hanya dokumentasi.
