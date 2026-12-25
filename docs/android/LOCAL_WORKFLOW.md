@@ -36,6 +36,16 @@ git show origin/agen/android-baseline-Codex-Mobile-Native:docs/android/LOCAL_WOR
 
 Catat SHA arahan yang dibaca dalam checkpoint branch tim. Jika perubahan menyentuh pekerjaan aktif, bandingkan base/head, pertahankan commit dan perubahan lokal, lalu selaraskan di checkpoint sebelum memperluas pekerjaan yang terdampak. Laporkan konflik, gap kontrak atau akses beserta SHA di handoff branch tim. Pekerjaan yang independen dapat diteruskan. Lead membaca kedua branch saat review, memberi arahan lanjutan di GitHub, dan memeriksa delta masing-masing.
 
+## Keputusan Lead Android · 2026-12-25T13:38:39+07:00
+
+Catatan ini memperbarui status 1dab075. Mandat S1 dan QA offline tetap terbatas.
+
+- Lead menerbitkan hanya delta VisitStorageIntegrationTest.kt dari Dev 97001cf314798de1dd34da70a3f77e9f9deb016a pada [draft #224](https://github.com/kolondam-dev/odooca-fmcg/pull/224), parent 7c9855f0ef260827844c9d4cde6471c995c42e32 → ead8cff5929ac10255394952dcbd026d810a6974. Blob 30913762580bf33ac34feaead30c7a0cd231ed9d. GitHub melaporkan konflik dengan main d8ebcfbccc900f52eaec9ba647f8d40567e93537. HANDOFF dan log berubah di kedua sisi. Pertahankan semua entri saat sinkronisasi disetujui.
+- [BU] CI baru. Catat head, base, checkout dan XML tanpa skip, error atau gagal. Target #224 3 VisitStorageIntegrationTest + 6 OutboxSessionIntegrationTest. Pada Dev dari c616b2aa94ac3455900fc07167773c529a8eaee1 perlu 3 + 9 dan gate Gradle terpisah. Bukti 8/8 lama belum mencakup injeksi. Dev menunggu review Lead tanpa mengulang S1 atau memulai S2.
+- S1 menguji SQLiteFullException sintetis setelah evidence dalam transaksi aktif, sebelum insert command. Wajib buktikan injeksi tercapai, rollback setelah reopen, foto di disk dan antrean owner lain utuh, retry UUID dan byte payload identik, satu pasangan terkait. Draf di memori cukup untuk S1. Disk penuh fisik dan pemulihan proses [BU]. Pemulihan draf setelah process death masuk S4.
+- Design ef604a573b1288bd6de220667a8e49ad95931e79 → 243e44384c21b940595f6debbf3788970f8bd4a2. Kandidat historis adfd070 tetap terpisah. Inventaris offline 22/22 diterima. Clipping aktual, playback, perangkat dan Figma native [BU]. Jangan menambah navigasi 36 ke 35. Native HOLD.
+- #221 selesai di main. #217 tetap HOLD. #225 terpisah, data 429. Pertahankan SDK main dan dependensi domain badge saat integrasi diizinkan.
+
 ## Prioritas Lead Android — 25 Desember 2026 · instruksi aktif setelah ee863e0
 
 Lead tunggal menerima handover Dot ee863e0. Dot tidak menjalankan implementasi paralel. Instruksi ini mengatur urutan kerja. Acceptance S1–S4 dari 24b44e6 dan keputusan visual di bawah tetap berlaku.
