@@ -34,10 +34,10 @@ on:
         type: boolean
         default: false
       b09_api:
-        description: Emulator API for the B09 job
+        description: Emulator API and optional DEV-03A recovery mode for B09
         type: choice
         default: '35'
-        options: ['35', '24']
+        options: ['35', '24', '35-recovery', '24-recovery']
       device_fixture:
         description: Build the POCO M3 fixture APKs
         type: boolean
@@ -321,12 +321,17 @@ jobs:
           retention-days: 14
 
   apk-odoo:
-    name: Optional B09 APK to Odoo (API ${{ inputs.b09_api }})
+    name: Optional B09 ${{ matrix.mode }} (${{ inputs.b09_api }})
     if: github.event_name == 'workflow_dispatch' && inputs.b09
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ${{ fromJSON(endsWith(inputs.b09_api, '-recovery') && '["force-stop","reboot"]' || '["receipt"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
-      API: ${{ inputs.b09_api }}
+      B09_SELECTION: ${{ inputs.b09_api }}
+      B09_MODE: ${{ matrix.mode }}
       DEV02A_EXPECTED_SHA: ${{ inputs.ref }}
       WORKFLOW_SHA: ${{ github.workflow_sha }}
       DEV02A_ODOO_IMAGE: odooca-fmcg-odoo:b09
@@ -335,10 +340,12 @@ jobs:
       - name: Validate dispatch revision
         run: |
           [[ "$DEV02A_EXPECTED_SHA" =~ ^[a-f0-9]{40}$ && "$DEV02A_EXPECTED_SHA" == "$WORKFLOW_SHA" ]]
-          [[ "$API" == 24 || "$API" == 35 ]]
+          [[ "$B09_SELECTION" =~ ^(24|35)(-recovery)?$ ]]
+          API=${BASH_REMATCH[1]}
+          printf 'API=%s\n' "$API" >> "$GITHUB_ENV"
           printf 'ANDROID_HOME=%s/odooca-b09-sdk\nANDROID_SDK_ROOT=%s/odooca-b09-sdk\n' \
             "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          printf 'sha=%s\napi=%s\n' "$DEV02A_EXPECTED_SHA" "$API" > "$RUNNER_TEMP/b09-preflight.txt"
+          printf 'sha=%s\napi=%s\nmode=%s\n' "$DEV02A_EXPECTED_SHA" "$API" "$B09_MODE" > "$RUNNER_TEMP/b09-preflight.txt"
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
@@ -362,7 +369,7 @@ jobs:
           docker build -t "$DEV02A_ODOO_IMAGE" .
           docker pull "$DEV02A_POSTGRES_IMAGE"
       - name: Verify APK receipts and replay on disposable HTTPS
-        run: bash android/tools/verify_dev02a_runner.sh "$API" "$RUNNER_TEMP/b09-evidence"
+        run: bash android/tools/verify_dev02a_runner.sh "$API" "$RUNNER_TEMP/b09-evidence" "$B09_MODE"
       - name: Record preflight failure if the runner did not start
         if: always()
         run: |
@@ -374,7 +381,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: odooca-b09-api${{ inputs.b09_api }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: odooca-b09-${{ matrix.mode }}-api${{ inputs.b09_api }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/b09-preflight.txt
             ${{ runner.temp }}/b09-evidence/run.tsv
@@ -383,8 +390,11 @@ jobs:
             ${{ runner.temp }}/b09-evidence/apk.sha256
             ${{ runner.temp }}/b09-evidence/first.xml
             ${{ runner.temp }}/b09-evidence/replay.xml
+            ${{ runner.temp }}/b09-evidence/recover.xml
+            ${{ runner.temp }}/b09-evidence/before-retry.json
             ${{ runner.temp }}/b09-evidence/first.json
             ${{ runner.temp }}/b09-evidence/replay.json
+            ${{ runner.temp }}/b09-evidence/recover.json
             ${{ runner.temp }}/b09-evidence/before.json
             ${{ runner.temp }}/b09-evidence/after.json
             ${{ runner.temp }}/b09-evidence/after_replay.json

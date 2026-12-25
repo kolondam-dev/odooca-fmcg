@@ -35,7 +35,7 @@ class B09XmlListener : RunListener() {
         val uuid = requireNotNull(args.getString("uuid"))
         require(UUID.fromString(uuid).let { it.version() == 4 && it.toString() == uuid })
         val phase = args.getString("phase")
-        require(phase == "first" || phase == "replay")
+        require(phase in setOf("first", "replay", "recover"))
         val file = InstrumentationRegistry.getInstrumentation().targetContext.filesDir
             .resolve("b09-$uuid-$phase.xml")
         file.outputStream().use { stream ->

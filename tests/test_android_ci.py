@@ -287,6 +287,7 @@ class TestB09Evidence(unittest.TestCase):
         tools = ANDROID / "tools"
         instrumentation = runpy.run_path(str(tools / "dev02a_instrumentation.py"))
         self.extract = instrumentation["extract"]
+        self.extract_recovery = instrumentation["extract_recovery"]
         self.verify_junit = instrumentation["verify_junit"]
         self.verify = runpy.run_path(str(tools / "verify_dev02a_apk.py"))["verify"]
         self.uuid = "a22a5b03-f435-4b9d-8b3a-d7cc94547d90"
@@ -328,6 +329,11 @@ class TestB09Evidence(unittest.TestCase):
         self.assertNotIn(".log", paths)
         self.assertNotIn(".pem", paths)
         self.assertIn("/b09-evidence/cleanup.tsv", paths)
+        self.assertIn("35-recovery", inputs["b09_api"]["options"])
+        self.assertIs(job["strategy"]["fail-fast"], False)
+        self.assertIn('["force-stop","reboot"]', job["strategy"]["matrix"]["mode"])
+        self.assertIn("/b09-evidence/recover.xml", paths)
+        self.assertIn("/b09-evidence/before-retry.json", paths)
 
     def test_instrumentation_rejects_missing_skipped_failed_and_stale(self):
         case = (
@@ -352,6 +358,66 @@ class TestB09Evidence(unittest.TestCase):
         ]:
             with self.subTest(label=label), self.assertRaises(ValueError):
                 self.extract(candidate, uuid, phase)
+
+    def test_recovery_requires_queued_first_and_fresh_successful_receipt(self):
+        test = "com.kolondam.odooca.field.OutboxRecoveryFixtureTest"
+        method = "recoverReceipt"
+        wire = "b" * 64
+        first = {key: value for key, value in self.first.items() if key != "receipt"}
+        first.update(client_uuid=self.uuid, state="QUEUED", attempts=1, wire_sha256=wire)
+        recover = {**first, "phase": "recover", "state": "ACCEPTED", "attempts": 2,
+                   "receipt": self.first["receipt"]}
+
+        def raw(report, outcome="0"):
+            case = f"INSTRUMENTATION_STATUS: class={test}\nINSTRUMENTATION_STATUS: test={method}\n"
+            marker = "INSTRUMENTATION_STATUS: dev03a_evidence=" + json.dumps(report) + "\n"
+            return (case + "INSTRUMENTATION_STATUS_CODE: 1\n" + marker
+                    + f"INSTRUMENTATION_STATUS_CODE: 0\n{case}INSTRUMENTATION_STATUS_CODE: {outcome}\n"
+                    + "INSTRUMENTATION_CODE: -1\n")
+
+        self.assertIsNone(self.extract_recovery(raw(first), self.uuid, "first")["receipt"])
+        self.assertEqual(self.extract_recovery(raw(recover), self.uuid, "recover")["receipt"], recover["receipt"])
+        for evidence in (raw({**first, "receipt": recover["receipt"]}), raw(recover), raw(first, "-4")):
+            with self.assertRaises(ValueError):
+                self.extract_recovery(evidence, self.uuid, "first")
+        with TemporaryDirectory() as work:
+            path = Path(work) / "recover.xml"
+            path.write_text(f'<testsuite uuid="{self.uuid}" phase="recover" tests="1" failures="0" skipped="0">'
+                            f'<testcase classname="{test}" name="{method}"/></testsuite>')
+            self.assertIn(method, self.verify_junit(path, self.uuid, "recover", test, method))
+            with self.assertRaises(ValueError):
+                self.verify_junit(path, self.uuid, "first", test, method)
+
+    def test_device_verifier_requires_committed_effect_before_identical_retry(self):
+        wire = "a" * 64
+        first = {**self.first, "receipt": None, "state": "QUEUED", "attempts": 1, "wire_sha256": wire}
+        recover = {**self.first, "phase": "recover", "state": "ACCEPTED", "attempts": 2, "wire_sha256": wire}
+        post = f"command_http=200 wire_sha256={wire}\n"
+        lost = post + "command_receipt_truncated=1\n"
+        with TemporaryDirectory() as work:
+            directory = Path(work)
+            for name, data in (("first", first), ("recover", recover), ("before", self.before),
+                               ("after", self.after), ("after_replay", self.after)):
+                (directory / f"{name}.json").write_text(json.dumps(data))
+            log = directory / "tls.log"
+
+            def verify(stage):
+                return subprocess.run(
+                    ["python3", str(ANDROID / "tools/verify_dev03a_device.py"), work, "reboot", stage],
+                    check=False, capture_output=True, text=True,
+                )
+
+            log.write_text(lost)
+            self.assertEqual(json.loads(verify("before-retry").stdout)["gateway_posts"], 1)
+            self.assertNotEqual(verify("final").returncode, 0)
+            log.write_text(lost + post)
+            self.assertEqual(json.loads(verify("final").stdout)["gateway_posts"], 2)
+            self.assertNotEqual(verify("before-retry").returncode, 0)
+            log.write_text(lost + post.replace(wire, "b" * 64))
+            self.assertNotEqual(verify("final").returncode, 0)
+            log.write_text(lost + post)
+            (directory / "after_replay.json").write_text(json.dumps(self.before))
+            self.assertNotEqual(verify("final").returncode, 0)
 
     def test_junit_requires_one_fresh_success_in_each_phase(self):
         test = '<testcase classname="com.kolondam.odooca.field.DisposableOdooReceiptTest" name="submitOrReplay" />'
