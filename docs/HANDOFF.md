@@ -1,3 +1,7 @@
+## 2026-12-25T16:47:47+07:00 — Android Lead menerima pin Room v1
+
+[F] Dev d86ae1f dari 97001cf. Hash raw cocok dan DDL SQLite diperiksa. [Mandat A10](android/LOCAL_WORKFLOW.md) dibatasi pada migrasi aditif dan isolasi DAO. [BU] Upgrade Room, pemulihan dan perangkat. Dampak tes TAMBAH di Dev.
+
 ## 2026-12-25T15:20:56+07:00 — Android Lead menetapkan pemulihan draf opsi A
 
 [F] Franky menyetujui pemulihan sebelum Submit untuk owner yang sama. [Arsitektur dan urutan Dev](android/LOCAL_WORKFLOW.md) dari 97001cf. Bekukan v1 sebelum Room v2 aditif. [BU] A01/A02/A06/A10/A11 dan force-close nyata. S2 cleanup HOLD. Dampak tes TAMBAH pada Dev. Lead hanya dokumentasi.

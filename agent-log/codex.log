@@ -639,3 +639,7 @@
 [2026-12-25T15:20:56+07:00] [INFO] Android Lead menetapkan persistensi draf opsi A
 - Basis 97001cf. Pin ekspor KSP v1 dahulu, lalu migrasi eksplisit dan pemulihan owner yang sama. Tanpa cleanup, TTL atau perubahan API. [BU] Implementasi Dev.
 - Task managed by codex agent at 2026-12-25T15:20:56+07:00
+
+[2026-12-25T16:47:47+07:00] [INFO] Android Lead menerima pin Room v1
+- Dev d86ae1f. Verifikasi raw 7190 byte, tiga tabel dan aturan backup. Buka hanya migrasi A10 serta isolasi DAO. [BU] Runtime v2.
+- Task managed by codex agent at 2026-12-25T16:47:47+07:00
