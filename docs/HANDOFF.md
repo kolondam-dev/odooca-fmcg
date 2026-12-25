@@ -1,3 +1,15 @@
+## 2026-12-25T13:49:18+07:00 — Android Lead · sinkronisasi draft #225
+
+- [F] Parent pertama d8083297c86e561e9df10f2d59e3da3498017124, kedua main d8ebcfbccc900f52eaec9ba647f8d40567e93537. Pertahankan SDK 37.1 main dan api(project(":core:domain")) dari draft. Kode, aset dan pilihan eksplisit A/B/C dengan default B tetap identik.
+- Dampak tes TETAP. [BU] CI otomatis, XML dua StockCatalogTest dan empat StockQuantityTest setelah kendala Maven 429. Layout fisik, TalkBack dan perangkat belum diuji.
+
+## 2026-12-25T09:33:14+07:00 — Supervisi Dependabot #221–223 (Codex)
+
+- [F] #222 UI Automator 2.4.1 (1d7cf19, 7/7) dan #223 Actions F4 (954f565, 8/8) merged. F4 run 51699813092 PASS, rollback digest cocok. Dampak tes CUKUP untuk scope dependensi tersebut.
+- [F] #221 Compose BOM 2026.12.00 memerlukan penyesuaian compileSdk ke 37.1. Runner mengonfirmasi Pkg.Revision=1. minSdk 24 dan targetSdk 35 tetap.
+- SESUAIKAN tes kontrak SDK. Tes lokal menerima 37.1 dan menolak app 37.0. Planner memilih semua suite akibat workflow Android, unknown kosong.
+- [BU] Tunggu CI integrasi main 954f565. Emulator API 24/35 dan perangkat memerlukan bukti terpisah. Tanpa deploy.
+
 ## 2026-12-25 — Android StockQuantityBadge · checkpoint implementasi (Codex; patch lokal)
 
 - [F] Main `cdb47cd82c312df591967b5efef4f211fbe9a92e`, Lead `07bd6fd`, Dev `c616b2a`, Design `ef604a5`/Screens B `244c32f`, #217 `5d44c4d`. [Figma base komponen](https://www.figma.com/design/QpE2uGpJEiiNCLsWwJLxMB?node-id=6-149) dikonfirmasi get_design_context/screenshot: A compact, B label default, C strip, masing-masing 2/3 tier. Scope tidak menyentuh DEV-03B.
