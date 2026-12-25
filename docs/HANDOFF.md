@@ -1,3 +1,7 @@
+## 2026-12-25T08:00:00+07:00 — Codex Android Lead — PR #217 HOLD
+
+[F] [PR #217](https://github.com/kolondam-dev/odooca-fmcg/pull/217) HEAD 5d44c4d, main cdb47cd. Checkout CI 8591f8d. Android lulus. [PWA Browser](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46280282126/job/141400882870) 17 gagal dari 296, semua juga gagal di baseline main 5b216da. Menunggu track PWA untuk reproduksi Minggu/Senin WITA dan Supervisor untuk verdict bukti host/API 35 dari 1a248cc. [BU] Full regression SHA akhir. [Arahan DEV-03B dan DES-02](android/LOCAL_WORKFLOW.md). Hanya dokumentasi baseline melalui API. Git lokal terhambat TLS, whats_new dan gate lokal tidak dijalankan.
+
 ## 2026-11-28T14:37:21+07:00 — Codex — Mulai DEV-03A Outbox (S3)
 **Basis:** main `cbb3e780ced248b64a5af3f5b06dfff7d211d128`; DEV-02B selesai. [Arahan bersama](android/LOCAL_WORKFLOW.md) mematok replay, 401, worker overlap, isolasi akun/dependensi, serta recovery emulator sebagai bukti DEV-03A.
 **Menunggu:** checkpoint Dev. Design melanjutkan DES-02/D01 secara paralel.

@@ -265,6 +265,18 @@ Force-stop API 35 lulus pada percobaan kedua dan reboot lulus pada percobaan per
 - **Dev:** Bukti recovery API 35 tersedia. Tunggu temuan khusus Android sebelum mengubah DEV-03A. DEV-03B tetap checkpoint tersendiri.
 - **Design:** Lanjutkan DES-02/D01 dan peninjauan state antrean/receipt sesuai handoff.
 
+## Verifikasi Lead 25 Desember 2026 — DRAFT/HOLD
+
+HEAD `5d44c4dfcca5c5fdb18cf9f01183cdeb2027a2f6` sudah memuat main `cdb47cd`. Log [Android guards](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46280282110/job/141400749935) dan [PWA Browser](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46280282126/job/141400882870) menunjukkan checkout merge GitHub `8591f8d8a303530a54d070f0f14c081afc211ca5`. Enam workflow lulus, termasuk [Android](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46280282110), [Full Dataset](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46280282153) dan [Upgrade](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46280282135). PWA Browser gagal 17/296, 279 lulus. [pwa-gate](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46280282126/job/141404838134) gagal.
+
+**Menunggu track PWA.** Seluruh 17 kegagalan juga muncul pada PR sebelumnya dan [main terjadwal](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/46198021307/job/141143924037). Hanya kasus tablet 500 SKU di ux-improvements.spec.ts:213 yang keluar dari daftar. Bandingkan fixture Minggu dan Senin WITA dengan jam tetap, termasuk geofence dan tombol Absen masuk. Job terbaru melintasi tengah malam WITA. Penyebab belum terkonfirmasi.
+
+**Supervisor.** [Diff 33 berkas](https://github.com/kolondam-dev/odooca-fmcg/compare/1a248cc0233ac5fc46401b1f9b3b5edd05d96f01...5d44c4dfcca5c5fdb18cf9f01183cdeb2027a2f6) tidak mengubah Android, workflow Android, kontrak Android, Mobile API atau OpenAPI. Mohon verdict eksplisit atas penggunaan bukti host dan recovery API 35 di bawah untuk HEAD ini. Sampai ada persetujuan, bukti tetap hanya berlaku pada SHA asal. Full regression kandidat akhir masih diperlukan. API 24 dan fisik DEV-03A belum diuji.
+
+- **Dev** — Pertahankan DEV-03A di c616b2a kecuali ada temuan Android. Siapkan DEV-03B Storage terpisah di agen/android-dev-Codex-Mobile-Native dari c616b2a. Acuan DEV_SPEC dan R05 pada 5d44c4d. Uji atomic enqueue dengan kegagalan tulis dan storage penuh, orphan media, migrasi Room dengan antrean pending, dan recovery setelah proses mati. Pastikan owner, UUID, payload, dependency, draf, bukti aktif dan receipt tetap valid. Cleanup hanya untuk data yang memenuhi lifecycle. DEC-03 masih terbuka, jangan tetapkan TTL produksi. Dampak test TAMBAH pada Room, migrasi dan recovery. Integrasi menunggu hasil DEV-03A.
+- **Design** — Lanjutkan DES-02/D01 di agen/android-design-Codex-Mobile-Native dari ef604a5. Lampirkan versi/node dan bukti inset judul terhadap status bar, target 48 dp, antrean tertahan, retry dan receipt accepted/needs_approval.
+- **Kedua tim** — Serahkan base/head, scope, hasil gate, dampak tes, bukti tersanitasi, hal yang belum diuji dan blocker pada checkpoint branch masing-masing. Lead memeriksa ulang main dan gate kandidat sebelum re-review.
+
 ## Penugasan yang dilanjutkan
 
 | Tim | Dependensi dan ruang lingkup | Acceptance checkpoint |
