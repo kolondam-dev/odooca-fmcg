@@ -36,6 +36,18 @@ git show origin/agen/android-baseline-Codex-Mobile-Native:docs/android/LOCAL_WOR
 
 Catat SHA arahan yang dibaca dalam checkpoint branch tim. Jika perubahan menyentuh pekerjaan aktif, bandingkan base/head, pertahankan commit dan perubahan lokal, lalu selaraskan di checkpoint sebelum memperluas pekerjaan yang terdampak. Laporkan konflik, gap kontrak atau akses beserta SHA di handoff branch tim. Pekerjaan yang independen dapat diteruskan. Lead membaca kedua branch saat review, memberi arahan lanjutan di GitHub, dan memeriksa delta masing-masing.
 
+## Keputusan Lead · 2026-12-25T13:46:19+07:00 · S1 diterima untuk draft #224, Dev lanjut S2 terbatas
+
+Keputusan ini menggantikan status konflik dan instruksi menunggu pada de5fdbe. [Draft #224](https://github.com/kolondam-dev/odooca-fmcg/pull/224) tetap terbuka. [CI Android](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/51741449101) lulus pada checkout 1dc91452b50ef3f24e0ecdba45208b53fc4c631d, parent pertama main d8ebcfbccc900f52eaec9ba647f8d40567e93537, kedua head 6d44b6050c54467da560a00ecd48808e92151a86. Impact, guards, domain, data, build dan gate lulus. Emulator, B09 dan POCO dilewati.
+
+[Job data](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/51741449101/job/159953148334) dan [XML](https://github.com/kolondam-dev/odooca-fmcg/actions/runs/51741449101/artifacts/17831556744) cocok dengan SHA-256 ZIP a0dc6f216d148352eb0c92f6f00c8bf2fa7d15cc2b419e6c0a9c3138dfd50460. VisitStorageIntegrationTest 3/3 dan OutboxSessionIntegrationTest 6/6, nol skip, error dan gagal. Blob 30913762580bf33ac34feaead30c7a0cd231ed9d. Kasus fullOnCommandRollsBackEvidenceAndRetryPersistsSameIntentExactlyOnce lulus. Injeksi SQLiteFullException sintetis memeriksa transaksi aktif dan evidence sebelum command. Payload percobaan wajib terisi dan identik setelah retry. Rollback, reopen, foto di disk, satu pasangan dan kontrol owner lain lulus. Draf di memori. [BU] Disk penuh fisik, perangkat, process death S4 dan gate Dev 3+9 terpisah. Tanpa persetujuan merge.
+
+### Dev tunggal · S2 media privat, satu skenario orphan
+
+1. Pada agen/android-dev-Codex-Mobile-Native dari 97001cf314798de1dd34da70a3f77e9f9deb016a, mulai baca-saja. Verifikasi tip, aturan repo, baseline ini, kesamaan blob S1 dan jalur aktual tulis file, commit metadata, referensi lintas owner serta cleanup. Periksa tes yang sudah ada. Bila tip bergeser, mekanisme cleanup belum ada atau bukti orphan tidak tegas, laporkan gap dan matriks ke Lead sebelum mengubah runtime.
+2. Jika ada jalur aman, tambah hanya tes pada entry point yang ada di direktori privat sintetis. Simulasikan interupsi setelah file ditulis sebelum metadata commit. Jalankan cleanup dua kali. Hanya orphan yang terbukti boleh hilang di putaran pertama. Putaran kedua tanpa perubahan. Bandingkan byte dan referensi kedua owner untuk file sedang ditulis, draf, evidence pending, lineage koreksi, receipt yang diperlukan dan status ambigu. Pertahankan semuanya. Tanpa penghapusan data nyata, TTL, keputusan DEC-03, perubahan skema, S3/S4 atau pekerjaan badge.
+3. Serahkan matriks lifecycle, diff unik, SHA, log dan HANDOFF, hasil sebelum/sesudah serta XML melalui ANDROID_GATE_BASE=97001cf314798de1dd34da70a3f77e9f9deb016a bash android/tools/integration_gate.sh --gradle pada kandidat Dev. Tandai [BU] bila runner belum tersedia. Lead menilai bukti dan integrasi. Jangan ubah #224, #217, #225 atau Design. Tidak ada dispatch manual.
+
 ## Keputusan Lead Android · 2026-12-25T13:38:39+07:00
 
 Catatan ini memperbarui status 1dab075. Mandat S1 dan QA offline tetap terbatas.
