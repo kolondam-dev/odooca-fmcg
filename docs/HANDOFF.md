@@ -1,3 +1,10 @@
+## 2026-12-25 — Android Dev · A10 migrasi Room dan isolasi draf
+
+- [F] Arahan Lead e274b6b8bb8a1fe15dc001ce8078397e93d300a5. Basis Dev d86ae1f6cea19d08e9fa543a4bd971cb9574a65c. Migration(1,2) di OdoocaDatabase.create hanya menambah visit_draft, draft_photo_write dan dua indeks. FK komposit RESTRICT, revisi dan penggantian READY per slot dalam transaksi. Generasi sesi diberikan pemanggil. Tidak ada akses berkas oleh DAO.
+- [F] SHA-256 1.json tetap dcf229ba9785f4626e33e60c5b49229a8fb6c97e5a04602db4ee44e0fa214544. KSP 2.json fea768b10089283709971d5742368155f8ce09d2db1da195446484553cd74d55, identityHash c82f99bb4fa0e50e5ce7ee8b22850805. Tiga entitas lama identik.
+- TAMBAH untuk android/core/data. [F] :core:data:testDebugUnitTest pada basis 12/12 dan kandidat 14/14 tanpa skip, error atau gagal. Dua DraftMigrationTest, tiga VisitStorageIntegrationTest, sembilan OutboxSessionIntegrationTest. Uji DB berkas dua owner, ekspor v1 asli, migrasi produksi, paritas instalasi baru, byte foto dan nilai lama, flush eksplisit lewat loopback sintetis, FK, revisi usang, READY dan reopen. Gate kandidat dan manifest APK dilaporkan terpisah ke Lead.
+- [BU] A01/A02/A06/A11 lengkap, force-close aktual dan pemulihan sesi. Tidak ada writer, restore, Submit, TTL atau perubahan backend. S2 cleanup HOLD. Tunggu review Lead.
+
 ## 2026-12-25 — Android Dev · Pin skema Room v1
 
 - [F] Arahan Lead ec1c7d84c93bc99598fb10a08f45a7a7390e4b12. Basis Dev 97001cf314798de1dd34da70a3f77e9f9deb016a. Keluaran asli [1.json](../android/core/data/schemas/com.kolondam.odooca.field.data.db.OdoocaDatabase/1.json) dari dua worktree bersih terpisah B dan C. Dari android jalankan `./gradlew :core:data:kspDebugKotlin --no-build-cache --rerun-tasks --max-workers=3 --console=plain`. Keduanya menjalankan 8 tugas, cmp B/C identik.

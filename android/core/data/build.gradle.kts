@@ -9,6 +9,7 @@ android {
     namespace = "com.kolondam.odooca.field.data"
     compileSdk = 37
     defaultConfig { minSdk = 24 }
+    sourceSets["test"].resources.srcDir("schemas")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
