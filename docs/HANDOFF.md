@@ -1,3 +1,6 @@
+## 2026-12-25T08:27:12+07:00 — Codex-Android-Design — DES-02 / D01
+[F] Mandat Lead ee863e0 diterima dari Design ef604a5, Screens B 244c32f. [Checkpoint Figma](android/DES02_FIGMA_CHECKPOINT.md) mencatat 76 pohon layar cocok, enam aksi sumber dan 22 tes D01. [BU] Kuota menahan readback. Lead diminta memprioritaskan gap D01 dan koordinasi B02/B09. Tidak ada perubahan runtime atau editor.
+
 ## 2026-11-21T10:17:20+07:00 — Codex-Android-Design — Revisi StockQuantityBadge
 **Basis:** [F] Parent Design `9131854`, main acuan Design `39172de`, arahan Lead lokal `79f41bb`.
 **Berubah:** [F] Pemilik menetapkan dua varian berdasarkan jumlah tier. Badge Penpot memakai `Icon/box`, `Icon/tag` untuk semua inner, dan `@` pada slot 16 × 16. Divider native 1 × 12 terikat ke `color.base.line`. Dua draf lama tanpa pemakaian di file dihapus.
