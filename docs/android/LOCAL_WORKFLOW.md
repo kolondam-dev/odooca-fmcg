@@ -36,6 +36,32 @@ git show origin/agen/android-baseline-Codex-Mobile-Native:docs/android/LOCAL_WOR
 
 Catat SHA arahan yang dibaca dalam checkpoint branch tim. Jika perubahan menyentuh pekerjaan aktif, bandingkan base/head, pertahankan commit dan perubahan lokal, lalu selaraskan di checkpoint sebelum memperluas pekerjaan yang terdampak. Laporkan konflik, gap kontrak atau akses beserta SHA di handoff branch tim. Pekerjaan yang independen dapat diteruskan. Lead membaca kedua branch saat review, memberi arahan lanjutan di GitHub, dan memeriksa delta masing-masing.
 
+## Prioritas Lead Android — 25 Desember 2026 · instruksi aktif setelah ee863e0
+
+Lead tunggal menerima handover Dot ee863e0. Dot tidak menjalankan implementasi paralel. Instruksi ini mengatur urutan kerja. Acceptance S1–S4 dari 24b44e6 dan keputusan visual di bawah tetap berlaku.
+
+**Checkpoint bersama.** Saat mulai, masing-masing tim fetch baseline dan catat ACK di HANDOFF serta log branch tim dengan SHA instruksi ini, base, tip aktual, scope dan blocker. Mulai slice tanpa menunggu tim lain. Kirim checkpoint saat slice selesai atau segera saat terblokir, sebelum pindah slice. Sertakan rentang commit, HEAD kode yang diuji, planner, gate, dampak tes, bukti tersanitasi dan [BU]. Laporkan pergeseran tip sebelum menerapkan delta. Lead memeriksa ref remote, diff dan bukti sebelum integrasi. Pertahankan kedua riwayat HANDOFF dan log. Hanya Lead mengelola branch PR. Tanpa PR duplikat, merge, deploy atau dispatch manual.
+
+### Dev — tuntaskan S1 saja pada branch Dev dari c616b2a
+
+1. Bandingkan #224 (7c9855f) terhadap cdb47cd dan working tree Dev. Merge base Dev dan #224 adalah 6773215, kandidat 24 commit di depan dan 6 di belakang Dev. Satu-satunya delta kode #224 terhadap cdb47cd adalah VisitStorageIntegrationTest.kt. Jika belum ada, ambil hanya berkas tes itu dari 7c9855f setelah memeriksa API Room dan OutboxRepository. Pertahankan kedua tes persis bila kompatibel, catat asal dan setiap adaptasi. Jalankan ulang pada Dev. Jangan salin log, seluruh branch atau perubahan badge.
+2. TAMBAH tes Room file-backed untuk kegagalan tulis setelah evidence sebelum command, termasuk simulasi storage penuh yang deterministik. Buktikan injeksi tercapai, rollback setelah reopen, draf/foto dan antrean owner lain utuh, tanpa sukses semu. Pulihkan ruang dan ulangi intent dengan UUID dan byte payload identik. Harus tersisa satu pasangan terkait tanpa duplikasi. Laporkan simulasi terpisah dari disk penuh fisik. Koreksi implementasi lokal minimal bila tes membuktikan cacat.
+3. Pisahkan commit adopsi tes dari delta S1. Gunakan gate --gradle dengan base Dev sesuai instruksi di bawah. Sertakan XML kedua tes asal dan kasus baru, regresi 03A serta hasil sebelum/sesudah. Lead membandingkan dengan #224 dan hanya membawa delta unik ke PR itu setelah dependensi 03A direview. S2 → S3 → S4 tetap antre sesuai acceptance, tanpa TTL baru.
+
+### Design — DES-02/D01, QA pilot offline dari ef604a5
+
+Design memegang migrasi Figma. Rekonsiliasi Screens B 244c32f terhadap referensi Penpot beku. Serahkan satu checkpoint pemetaan foundations → master/instance ProductCard → screen 35/36, termasuk token, overrides, prototype, inset/status bar, daftar selisih dan bukti yang masih hilang. Uji matriks enam varian badge approved, B default, nol/besar/unknown, 320/360 dp dan font 200%. Bedakan hasil offline, rencana TalkBack dan readback aktual. Jangan menebak node atau mengubah visual.
+
+Branch Design dan #225 bertemu di 92da15d, kandidat 432 commit di depan dan 7 di belakang Design. Gunakan d808329 sebagai referensi Compose saja. Jangan impor kode ke Design. Saat rate limit berlaku, tahan penulisan Figma. Setelah akses pulih verifikasi file, versi dan master existing lebih dulu. Pilot native memerlukan bukti bindings, screenshot/diff per state dan navigasi. Migrasi 76 screen menunggu review pilot. Mock tidak memenuhi acceptance native.
+
+### Review Lead dan urutan integrasi
+
+- Main 1d7cf194126065b2ae15ad72abb542adf8d74876 maju dua commit dari merge base ketiga PR cdb47cd. Delta hanya android/gradle/libs.versions.toml (#222). Lead memeriksa ulang kompatibilitas dan gate setelah sinkronisasi kandidat. Hasil CI berikut berlaku pada checkout masing-masing.
+- #217 5d44c4d DRAFT/HOLD. PWA Browser merah pada 8591f8d, belum ada verdict Supervisor atas 1a248cc. Full regression kandidat akhir wajib. Jangan membawa Storage atau badge.
+- #224 7c9855f, tujuh workflow lulus. Log data b0e0293c6468e681b05f570fddc926648fe7c4a6 dan XML 17814037975 diperiksa, 8/8. Rollback duplicate command dan reopen valid terbukti. S1 parsial, storage penuh dan retry belum terbukti. S2–S4 terbuka.
+- #225 d808329, checkout data/domain/build d2b4b562bb89fe00c1d713e44d4f65f938b1229b. XML 17814422091 diperiksa, 76/76 termasuk empat StockQuantityTest. Build lulus. Data gagal sebelum tes karena HTTP 429 nativeruntime-dist-compat 1.0.20, gate merah. Lead menahan retry sampai akses dependency dan mandat runner jelas. Pertahankan pin dan oracle. Wajib XML Gradle untuk dua StockCatalogTest dan gate hijau. Runtime ProductCard menunggu target native dan mapping Design. Tidak ada tugas badge paralel untuk Dev.
+- Optional emulator, perangkat dan B09 kedua kandidat SKIP. Pisahkan #215, #221, DEC-03 dan kontrak binding/replay dua evidence B02/B09. Visual dua slot wajib tetap berlaku. Harga mengikuti Odoo. Perubahan visual baru kembali ke Franky.
+
 ### Arahan aktif — DEV-03B Storage DIBUKA · 25 Desember 2026
 
 **Android Dev boleh langsung implementasi, menguji, commit dan push checkpoint** di `agen/android-dev-Codex-Mobile-Native` dari `c616b2aa94ac3455900fc07167773c529a8eaee1`. Fetch baseline untuk membaca instruksi. Pertahankan riwayat Dev dan periksa perubahan jika tip bergerak. Acuan spesifikasi [DEV_SPEC](https://github.com/kolondam-dev/odooca-fmcg/blob/5d44c4d/docs/android/DEV_SPEC.md) dan [N3/R05](https://github.com/kolondam-dev/odooca-fmcg/blob/5d44c4d/docs/android/ARCHITECTURE.md). SHA integrasi 5d44c4d adalah acuan baca. Gunakan base Dev di atas untuk menghitung delta Storage.
