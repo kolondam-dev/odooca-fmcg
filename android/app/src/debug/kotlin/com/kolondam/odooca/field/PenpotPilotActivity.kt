@@ -35,6 +35,8 @@ import com.kolondam.odooca.field.domain.stock.StockQuantityMapper
 
 class PenpotPilotActivity : ComponentActivity() {
     internal val simulatedSkus = mutableListOf<String>()
+    internal val footerSimulations = mutableListOf<PilotCart>()
+    internal var cart by mutableStateOf(PilotCart.A)
     internal val events = mutableListOf<Int>()
     internal var presentation by mutableStateOf(StockBadgePresentation.B)
     internal var unknown by mutableStateOf(false)
@@ -46,10 +48,12 @@ class PenpotPilotActivity : ComponentActivity() {
             it.name == intent.getStringExtra("badge")
         } ?: StockBadgePresentation.B
         unknown = intent.getBooleanExtra("unknown", false)
+        cart = if (intent.getStringExtra("cart") == "B") PilotCart.B else PilotCart.A
         setContent {
             OdoocaTheme {
                 Box(Modifier.fillMaxSize().background(OdoocaColors.Bg).safeDrawingPadding()) {
-                    OrderPilot(presentation, unknown, { events.add(it) }, { finish() }) { simulatedSkus.add(it) }
+                    OrderPilot(presentation, unknown, { events.add(it) }, { finish() },
+                        { simulatedSkus.add(it) }, cart, { footerSimulations.add(it) })
                 }
             }
         }
@@ -104,7 +108,10 @@ internal fun style(size: Int, line: Int, weight: Int) = TextStyle(
 
 @Composable
 internal fun OrderPilot(variant: StockBadgePresentation, unknown: Boolean, record: (Int) -> Unit,
-    previous: () -> Unit, simulate: (String) -> Unit = {}) {
+    previous: () -> Unit, simulate: (String) -> Unit = {}, cart: PilotCart = PilotCart.A,
+    applyFooter: (PilotCart) -> Unit = {},
+) {
+    var summary by remember(cart) { mutableStateOf(false) }
     var excess by remember { mutableStateOf(false) }
     var overlay by remember { mutableStateOf<PilotSelection?>(null) }
     overlay?.let { selected ->
@@ -115,20 +122,31 @@ internal fun OrderPilot(variant: StockBadgePresentation, unknown: Boolean, recor
         PilotSheet(selected, simulate) { overlay = null }
         return
     }
-    AnimatedContent(excess, transitionSpec = {
-        slideInHorizontally(tween(320, easing = CubicBezierEasing(0f, 0f, .58f, 1f))) { it } togetherWith ExitTransition.None
-    }, label = "35-36") { warning ->
-        Board(warning, variant, unknown, record, previous, select = {
-            record(it.board)
-            overlay = it
-        }) { excess = true }
+    Box(Modifier.fillMaxSize()) {
+        Box(if (summary) Modifier.clearAndSetSemantics {} else Modifier) {
+            AnimatedContent(excess, transitionSpec = {
+                slideInHorizontally(tween(320, easing = CubicBezierEasing(0f, 0f, .58f, 1f))) { it } togetherWith ExitTransition.None
+            }, label = "35-36") { warning ->
+                Board(warning, variant, unknown, {
+                    if (!summary && !excess && overlay == null) {
+                        summary = true
+                        record(40)
+                        record(39)
+                    }
+                }, previous, cart = cart, select = {
+                    record(it.board)
+                    overlay = it
+                }) { excess = true }
+            }
+        }
+        if (summary) key(cart) { OrderStack(cart, applyFooter) }
     }
 }
 
 @Composable
-private fun Board(
+internal fun Board(
     warning: Boolean, variant: StockBadgePresentation, unknown: Boolean,
-    record: (Int) -> Unit, previous: () -> Unit,
+    openSummary: () -> Unit, previous: () -> Unit, cart: PilotCart = PilotCart.A,
     select: (PilotSelection) -> Unit = {}, advance: () -> Unit,
 ) {
     val cards = fixtures(warning, unknown, variant)
@@ -180,10 +198,7 @@ private fun Board(
                 }
             }
         }
-        val action = if (warning) Modifier else Modifier.clickable {
-            record(40)
-            record(39)
-        }
+        val action = if (warning) Modifier else Modifier.clickable(onClick = openSummary)
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().testTag("footer")
             .onSizeChanged { footerHeight = with(density) { it.height.toDp() } }
             .background(OdoocaColors.Surface).drawBehind {
@@ -194,17 +209,17 @@ private fun Board(
             val shape = RoundedCornerShape(OdoocaRadius.Lg)
             val button = Modifier.fillMaxWidth().heightIn(min = OdoocaSize.ButtonLg)
             Box(button.border(1.dp, OdoocaColors.Border, shape), contentAlignment = Alignment.Center) {
-                Text("Diskon footer · −Rp 50.000", color = OdoocaColors.Primary, style = style(15, 22, 600))
+                Text("Diskon footer · −${cart.footerDiscount}", color = OdoocaColors.Primary, style = style(15, 22, 600))
             }
             Box(button.background(OdoocaColors.Primary, shape), contentAlignment = Alignment.Center) {
-                Text("3 SKU · Rp 5.300.385   Lihat", color = OdoocaColors.Surface, style = style(15, 22, 600))
+                Text("${cart.rows.size} SKU · ${cart.total}   Lihat", color = OdoocaColors.Surface, style = style(15, 22, 600))
             }
         }
     }
 }
 
 @Composable
-private fun Warning(message: String, modifier: Modifier = Modifier) {
+internal fun Warning(message: String, modifier: Modifier = Modifier) {
     Text(message, modifier.fillMaxWidth().background(OdoocaColors.WarnBg, RoundedCornerShape(12.dp))
         .padding(horizontal = 16.dp, vertical = 12.dp), color = OdoocaColors.Warn, style = style(13, 18, 600))
 }

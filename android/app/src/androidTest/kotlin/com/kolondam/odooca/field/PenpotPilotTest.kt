@@ -173,14 +173,62 @@ class PenpotPilotTest {
         capture("overlay-38")
         rule.onNodeWithTag("outside").performClick()
         rule.onNodeWithTag("35").assertIsDisplayed()
-        rule.onNodeWithTag("footer").performClick()
-        rule.runOnIdle { assertEquals(listOf(37, 38, 40, 39), rule.activity.events.toList()) }
+        rule.runOnIdle { assertEquals(listOf(37, 38), rule.activity.events.toList()) }
         rule.onNodeWithTag("advance").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Rp 22.950.000", useUnmergedTree = true).assertExists()
         rule.onNodeWithContentDescription("Kembali").assertDoesNotExist()
         rule.onNodeWithTag("footer").assertHasNoClickAction()
+        rule.onNodeWithTag("footer").performTouchInput { click() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("summary-40").assertDoesNotExist()
+        rule.runOnIdle { assertEquals(listOf(37, 38), rule.activity.events.toList()) }
         capture("36")
+    }
+
+    @Test fun stackSelectionAndDismissal() {
+        val host = rule.activity
+        val applied = mutableListOf<PilotCart>()
+        val routes = mutableListOf<Int>()
+        fun tag(id: String) = rule.onNodeWithTag(id, useUnmergedTree = true)
+        fun tap(point: androidx.compose.ui.geometry.Offset) {
+            rule.onRoot().performTouchInput { click(point) }
+            rule.waitForIdle()
+        }
+        for ((index, cart) in listOf(PilotCart.A, PilotCart.B, PilotCart.A).withIndex()) {
+            rule.runOnIdle { host.cart = cart }
+            rule.waitForIdle()
+            val snapshot = cart.rows.toList()
+            val back = rule.onNodeWithContentDescription("Kembali").fetchSemanticsNode().boundsInRoot.center
+            tag("footer").performTouchInput { doubleClick() }
+            rule.waitForIdle()
+            routes.addAll(listOf(40, 39))
+            assertEquals(routes, host.events.toList())
+            val summary = tag("summary-40").fetchSemanticsNode().id
+            tag("discount-39").assertIsFocused()
+            rule.onNodeWithContentDescription("Kembali").assertDoesNotExist()
+            val sheet = tag("discount-39").fetchSemanticsNode().boundsInRoot
+            assertTrue(back.y < sheet.top)
+            tap(sheet.topCenter + androidx.compose.ui.geometry.Offset(0f, 10f))
+            tag("discount-39").assertIsDisplayed()
+            if (index == 1) {
+                rule.onNodeWithText("Terapkan diskon footer").performTouchInput { click() }
+                applied.add(cart)
+            } else tap(back)
+            rule.waitForIdle()
+            tag("discount-39").assertDoesNotExist()
+            tag("summary-40").assertIsFocused()
+            assertEquals(summary, tag("summary-40").fetchSemanticsNode().id)
+            assertEquals(applied, host.footerSimulations.toList())
+            assertEquals(snapshot, host.cart.rows)
+            assertEquals(cart, host.cart)
+            cart.rows.forEach { row ->
+                rule.onNodeWithText("${row.product} · ${row.quantity}", useUnmergedTree = true).assertExists()
+            }
+            rule.onNodeWithText("Kirim order", useUnmergedTree = true).assertExists()
+            rule.onNodeWithTag("preview-cta").assertHasNoClickAction().assertIsNotEnabled()
+            assertTrue(!host.isFinishing)
+        }
     }
 
     @Test fun previousExitsPilot() {
