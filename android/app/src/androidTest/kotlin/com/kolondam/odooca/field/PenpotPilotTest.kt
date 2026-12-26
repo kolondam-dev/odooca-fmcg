@@ -33,7 +33,8 @@ class PenpotPilotTest {
         File(rule.activity.filesDir, name).outputStream().use {
             assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
-        val tags = listOf("MYR-RMA-01", "MYR-BNG-02", "stock-MYR-RMA-01", "stock-MYR-BNG-02", "footer")
+        val tags = if (board.startsWith("overlay-")) listOf("sheet","outside","sheet-cta")
+            else listOf("MYR-RMA-01", "MYR-BNG-02", "stock-MYR-RMA-01", "stock-MYR-BNG-02", "footer")
         File(rule.activity.filesDir, "$name.bounds.txt").printWriter().use { report ->
             report.println("density=${metrics.displayMetrics.density} scale=${metrics.configuration.fontScale}")
             for (tag in tags) {
@@ -121,10 +122,57 @@ class PenpotPilotTest {
         }
     }
 
+    private fun discount(sku: String) = rule.onNode(
+        hasContentDescription("Diskon baris") and hasAnyAncestor(hasTestTag(sku)),
+        useUnmergedTree = true,
+    )
+
+    @Test fun selectionAndSimulation() {
+        val skus = listOf("MYR-RMA-01", "MYR-BNG-02", "MYR-RMA-01")
+        val before = rule.onNodeWithTag("35").captureToImage().asAndroidBitmap()
+        for ((i, sku) in skus.withIndex()) {
+            val first = sku == "MYR-RMA-01"
+            val name = if (first) "Roma Kelapa 300g" else "Benn-Beng Reguler 20g"
+            rule.onNodeWithTag(sku).performClick()
+            rule.waitForIdle()
+            fun inside(value: String) = rule.onNode(
+                hasText(value) and hasAnyAncestor(hasTestTag("sheet")), useUnmergedTree = true
+            ).assertExists()
+            inside(name)
+            inside(sku)
+            inside(if (first) "1 karton = 30 pcs" else "1 karton = 8 pak = 160 pcs")
+            inside(if (first) "84 krt · 0 pcs" else "15 krt · 4 pak · 12 pcs")
+            inside(if (first) "Rp 255.000 / krt · Rp 8.500 / pcs"
+                else "Rp 400.000 / krt · Rp 50.000 / pak · Rp 2.500 / pcs")
+            rule.onNodeWithText("Tutup").performClick()
+            rule.onNodeWithTag("35").assertIsDisplayed()
+            discount(sku).performClick()
+            inside("$name · $sku")
+            rule.onNodeWithText("Terapkan diskon baris").performClick()
+            rule.runOnIdle { assertEquals(skus.take(i + 1), rule.activity.simulatedSkus.toList()) }
+            rule.onNodeWithTag("outside").performClick()
+            rule.waitForIdle()
+            assertTrue(before.sameAs(rule.onNodeWithTag("35").captureToImage().asAndroidBitmap()))
+        }
+        rule.runOnUiThread { rule.activity.unknown = true }
+        rule.onNodeWithTag("MYR-BNG-02").performClick()
+        rule.onNodeWithText("Belum diketahui", useUnmergedTree = true).assertExists()
+    }
+
     @Test fun sourceActions() {
         capture("35")
         rule.onNodeWithTag("MYR-RMA-01").performClick()
-        rule.onNodeWithContentDescription("Diskon baris").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Tutup").assertHasClickAction()
+        capture("overlay-37")
+        rule.onNodeWithTag("outside").performClick()
+        rule.onNodeWithTag("35").assertIsDisplayed()
+        discount("MYR-RMA-01").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Terapkan diskon baris").assertHasClickAction()
+        capture("overlay-38")
+        rule.onNodeWithTag("outside").performClick()
+        rule.onNodeWithTag("35").assertIsDisplayed()
         rule.onNodeWithTag("footer").performClick()
         rule.runOnIdle { assertEquals(listOf(37, 38, 40, 39), rule.activity.events.toList()) }
         rule.onNodeWithTag("advance").performClick()

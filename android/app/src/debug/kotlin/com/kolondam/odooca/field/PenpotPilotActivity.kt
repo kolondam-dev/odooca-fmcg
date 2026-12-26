@@ -34,6 +34,7 @@ import com.kolondam.odooca.field.domain.stock.StockPackaging
 import com.kolondam.odooca.field.domain.stock.StockQuantityMapper
 
 class PenpotPilotActivity : ComponentActivity() {
+    internal val simulatedSkus = mutableListOf<String>()
     internal val events = mutableListOf<Int>()
     internal var presentation by mutableStateOf(StockBadgePresentation.B)
     internal var unknown by mutableStateOf(false)
@@ -48,11 +49,31 @@ class PenpotPilotActivity : ComponentActivity() {
         setContent {
             OdoocaTheme {
                 Box(Modifier.fillMaxSize().background(OdoocaColors.Bg).safeDrawingPadding()) {
-                    OrderPilot(presentation, unknown, { events.add(it) }, { finish() })
+                    OrderPilot(presentation, unknown, { events.add(it) }, { finish() }) { simulatedSkus.add(it) }
                 }
             }
         }
     }
+}
+
+private val packaging = mapOf(
+    "MYR-RMA-01" to StockPackaging(30, 1, 1),
+    "MYR-BNG-02" to StockPackaging(160, 20, 1),
+)
+
+internal data class PilotSelection(val board: Int, val card: ProductCardState) {
+    val pack = packaging.getValue(card.sku)
+    val contents = buildString {
+        append("1 karton")
+        if (pack.pack > 1) append(" = ${pack.carton / pack.pack} pak")
+        append(" = ${pack.carton} pcs")
+    }
+    private fun unit(label: String) = if (label == "Karton") "krt" else label.lowercase()
+    val prices = card.lines.joinToString(" · ") { "${it.price} / ${unit(it.unit)}" }
+    val available = if (!card.stock.isKnown) "Belum diketahui" else
+        card.stock.parts.zip(card.lines).joinToString(" · ") { (part, line) ->
+            "${part.quantity} ${unit(line.unit)}"
+        }
 }
 
 // Only synthetic ratios. Source labels read from left to right, not Penpot child order.
@@ -61,19 +82,19 @@ internal fun fixtures(excess: Boolean, unknown: Boolean, variant: StockBadgePres
         StockUnitLabel("Pcs", "pcs"))
     return listOf(
         ProductCardState("MYR-RMA-01", "Roma Kelapa 300g",
-            StockQuantityMapper.fromCartonStock(if (unknown) null else 84.0, "carton", StockPackaging(30, 1, 1)),
+            StockQuantityMapper.fromCartonStock(if (unknown) null else 84.0, "carton", packaging.getValue("MYR-RMA-01")),
             labels, listOf(ProductOrderLine("Karton", "Rp 255.000", if (excess) 90 else 10),
                 ProductOrderLine("Pcs", "Rp 8.500", 0)),
             if (excess) "Rp 22.950.000" else "Rp 2.550.000", variant),
         ProductCardState("MYR-BNG-02", "Benn-Beng Reguler 20g",
-            StockQuantityMapper.fromCartonStock(if (unknown) null else 15.575, "carton", StockPackaging(160, 20, 1)),
+            StockQuantityMapper.fromCartonStock(if (unknown) null else 15.575, "carton", packaging.getValue("MYR-BNG-02")),
             labels, listOf(ProductOrderLine("Karton", "Rp 400.000", 4),
                 ProductOrderLine("Pak", "Rp 50.000", 2), ProductOrderLine("Pcs", "Rp 2.500", 0)),
             "Rp 1.700.000", variant),
     )
 }
 
-private fun style(size: Int, line: Int, weight: Int) = TextStyle(
+internal fun style(size: Int, line: Int, weight: Int) = TextStyle(
     fontFamily = InterFamily, fontSize = size.sp, lineHeight = line.sp,
     fontWeight = FontWeight(weight), letterSpacing = 0.sp,
     // Preserve fractional Inter advances across the line, as in the source text runs.
@@ -82,19 +103,33 @@ private fun style(size: Int, line: Int, weight: Int) = TextStyle(
 )
 
 @Composable
-private fun OrderPilot(variant: StockBadgePresentation, unknown: Boolean, record: (Int) -> Unit, previous: () -> Unit) {
+internal fun OrderPilot(variant: StockBadgePresentation, unknown: Boolean, record: (Int) -> Unit,
+    previous: () -> Unit, simulate: (String) -> Unit = {}) {
     var excess by remember { mutableStateOf(false) }
+    var overlay by remember { mutableStateOf<PilotSelection?>(null) }
+    overlay?.let { selected ->
+        // These exported overlays include their own warning-state backdrop.
+        Box(Modifier.fillMaxSize().clearAndSetSemantics { }) {
+            Board(true, variant, unknown, {}, {}, advance = {})
+        }
+        PilotSheet(selected, simulate) { overlay = null }
+        return
+    }
     AnimatedContent(excess, transitionSpec = {
         slideInHorizontally(tween(320, easing = CubicBezierEasing(0f, 0f, .58f, 1f))) { it } togetherWith ExitTransition.None
     }, label = "35-36") { warning ->
-        Board(warning, variant, unknown, record, previous) { excess = true }
+        Board(warning, variant, unknown, record, previous, select = {
+            record(it.board)
+            overlay = it
+        }) { excess = true }
     }
 }
 
 @Composable
 private fun Board(
     warning: Boolean, variant: StockBadgePresentation, unknown: Boolean,
-    record: (Int) -> Unit, previous: () -> Unit, advance: () -> Unit,
+    record: (Int) -> Unit, previous: () -> Unit,
+    select: (PilotSelection) -> Unit = {}, advance: () -> Unit,
 ) {
     val cards = fixtures(warning, unknown, variant)
     val density = LocalDensity.current
@@ -135,10 +170,14 @@ private fun Board(
                 }
                 Warning("Limit kredit terlampaui · order menunggu approval",
                     if (warning) Modifier else Modifier.testTag("advance").clickable(onClick = advance))
-                ProductCard(cards.first(), onDetail = if (warning) null else ({ record(37) }),
-                    onDiscount = if (warning) null else ({ record(38) }))
-                if (warning) Warning("Melebihi stok sistem (84 krt). Boleh lanjut, tandai untuk cek gudang.")
-                ProductCard(cards.last())
+                cards.forEachIndexed { index, card ->
+                    if (index == 1 && warning) {
+                        Warning("Melebihi stok sistem (84 krt). Boleh lanjut, tandai untuk cek gudang.")
+                    }
+                    ProductCard(card,
+                        onDetail = if (warning) null else ({ select(PilotSelection(37, card)) }),
+                        onDiscount = if (warning) null else ({ select(PilotSelection(38, card)) }))
+                }
             }
         }
         val action = if (warning) Modifier else Modifier.clickable {
@@ -176,7 +215,7 @@ private fun Warning(message: String, modifier: Modifier = Modifier) {
 @Preview(widthDp = 320, heightDp = 844, fontScale = 2f)
 @Preview(widthDp = 360, heightDp = 844, fontScale = 2f)
 @Composable
-private fun Pilot35() = OdoocaTheme { Board(false, StockBadgePresentation.B, false, {}, {}, {}) }
+private fun Pilot35() = OdoocaTheme { Board(false, StockBadgePresentation.B, false, {}, {}, advance = {}) }
 
 @Preview(widthDp = 390, heightDp = 844)
 @Preview(widthDp = 320, heightDp = 844)
@@ -184,4 +223,4 @@ private fun Pilot35() = OdoocaTheme { Board(false, StockBadgePresentation.B, fal
 @Preview(widthDp = 320, heightDp = 844, fontScale = 2f)
 @Preview(widthDp = 360, heightDp = 844, fontScale = 2f)
 @Composable
-private fun Pilot36() = OdoocaTheme { Board(true, StockBadgePresentation.B, false, {}, {}, {}) }
+private fun Pilot36() = OdoocaTheme { Board(true, StockBadgePresentation.B, false, {}, {}, advance = {}) }
