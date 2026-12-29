@@ -1,3 +1,9 @@
+## 2026-12-29 — Codex — Registrasi callback approval
+
+- [F] Basis d8ebcfb. Batasi dispatch callback ke lima pasangan bawaan. Jalur HR terpisah. Tanpa perubahan seed atau klien.
+- TAMBAH tes post-install id_approval untuk penolakan kode tanpa registrasi dan rollback keputusan jika model kategori berubah. Ruff, manifest dan 43 tes invariant lulus.
+- [BU] Verifikasi CI Odoo, review independen dan uji klien. Audit berikutnya mencakup stabilitas kode kategori saat pending dan otorisasi asal pengajuan legacy. Tanpa deploy.
+
 ## 2026-12-25T09:33:14+07:00 — Supervisi Dependabot #221–223 (Codex)
 
 - [F] #222 UI Automator 2.4.1 (1d7cf19, 7/7) dan #223 Actions F4 (954f565, 8/8) merged. F4 run 51699813092 PASS, rollback digest cocok. Dampak tes CUKUP untuk scope dependensi tersebut.
