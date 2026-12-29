@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { postAttendance } from "../src/data/attendance";
+import {
+    AttendanceRecaptureRequired,
+    postAttendance,
+} from "../src/data/attendance";
 import type { Identity } from "../src/domain/contracts";
 
 const identity: Identity = {
@@ -85,6 +88,42 @@ describe("pilot attendance posting", () => {
             client_uuid: evidence.id,
             payload: { evidence_uuid: evidence.id },
         });
+    });
+
+    it("requires fresh evidence after a delayed upload is rejected without sending a command", async () => {
+        const send = vi
+            .fn<typeof fetch>()
+            .mockResolvedValue(
+                Response.json(
+                    { error: "stale_location_or_photo" },
+                    { status: 422 },
+                ),
+            );
+        vi.stubGlobal("fetch", send);
+
+        await expect(
+            postAttendance(identity, "check_in", evidence, photo, fixAt),
+        ).rejects.toBeInstanceOf(AttendanceRecaptureRequired);
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(send.mock.calls[0]?.[0]).toBe("/api/v1/evidence");
+    });
+
+    it.each([
+        { client_uuid: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+        { reference: "hr.employee:14" },
+    ])("rejects an unrelated command receipt %o", async (change) => {
+        const send = vi
+            .fn<typeof fetch>()
+            .mockResolvedValueOnce(Response.json(evidenceReceipt))
+            .mockResolvedValueOnce(
+                Response.json({ ...commandReceipt, ...change }),
+            );
+        vi.stubGlobal("fetch", send);
+
+        await expect(
+            postAttendance(identity, "check_in", evidence, photo, fixAt),
+        ).rejects.toThrow("Konfirmasi absensi Odoo tidak sesuai");
+        expect(send).toHaveBeenCalledTimes(2);
     });
 
     it("stops before posting when evidence belongs to a different company", async () => {

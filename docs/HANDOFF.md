@@ -1,3 +1,9 @@
+## 2026-12-29T07:08:15+07:00 — Codex — Audit kontrak absensi lapangan
+
+- [F] Base d8ebcfb. TAMBAH tes PWA untuk penolakan unggah terlambat tanpa perintah, UUID konfirmasi berbeda dan referensi bukan hr.attendance. Vitest 5/5, Playwright Chromium lokal 16/16 (geofence, retry, koreksi, API simulasi). Trigger pwa/**.
+- [F] id_attendance/models/mobile_evidence.py membatasi unggahan baru sampai 60 detik setelah rekam. mobile_command.py membatasi posting sampai 300 detik setelah penerimaan pada hari WITA yang sama. Tidak ada perubahan kebijakan, runtime atau seed.
+- [BU] Perlu review independen, CI, pengujian Odoo konkurensi dan perangkat fisik. Jangan asumsikan antrean kunjungan Android berlaku untuk absen.
+
 ## 2026-12-25T09:33:14+07:00 — Supervisi Dependabot #221–223 (Codex)
 
 - [F] #222 UI Automator 2.4.1 (1d7cf19, 7/7) dan #223 Actions F4 (954f565, 8/8) merged. F4 run 51699813092 PASS, rollback digest cocok. Dampak tes CUKUP untuk scope dependensi tersebut.
