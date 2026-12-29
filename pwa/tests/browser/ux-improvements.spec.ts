@@ -1,3 +1,4 @@
+import { alignMockDay } from "./snapshot-day";
 import {
     test,
     expect,
@@ -215,19 +216,19 @@ test("500 SKU catalog renders bounded rows and preserves selected off-screen qua
 }) => {
     const { MockProvider } = await import("../../src/data/mock");
     const snapshot = await new MockProvider("sales", true).snapshot();
+    const meta = freshSnapshotMeta();
+    alignMockDay(snapshot, meta.businessDate);
     snapshot.products = Array.from({ length: 500 }, (_, i) => ({
         ...snapshot.products[0],
         id: `sku-${i}`,
         sku_code: `SKU-${i}`,
         name: `Produk ${i}`,
     }));
-    const meta = freshSnapshotMeta();
     await page.route("**/api/v1/sync/snapshot", (route) =>
         route.fulfill({
             json: {
                 ...snapshot,
                 updatedAt: meta.updatedAt,
-                scope: { ...snapshot.scope, business_date: meta.businessDate },
                 office: {
                     id: "1",
                     name: "Kantor Pusat",

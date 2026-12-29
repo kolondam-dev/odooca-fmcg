@@ -1,3 +1,4 @@
+import { alignMockDay } from "./snapshot-day";
 import { test as base, expect, type Page } from "@playwright/test";
 import { MockProvider } from "../../src/data/mock";
 import type { Scenario } from "../../src/domain/contracts";
@@ -180,21 +181,12 @@ export const test = base.extend({
                     timeZone: "Asia/Makassar",
                 }),
             );
+            alignMockDay(snapshot, date);
             await route.fulfill({
                 json: {
                     ...snapshot,
-                    // The in-browser clock can move across WITA days while this
-                    // HTTP fixture is evaluated in the Node process. Native
-                    // manifest owner/day must follow the response scope exactly,
-                    // just as the Odoo endpoint does.
-                    deliveries: snapshot.deliveries.map((delivery) => ({
-                        ...delivery,
-                        owner: `${snapshot.scope?.company_id}:${snapshot.scope?.user_id}`,
-                        business_date: date,
-                    })),
                     ...(legacyServers.has(page) ? { features: undefined } : {}),
                     updatedAt: now,
-                    scope: { ...snapshot.scope, business_date: date },
                     office: {
                         id: "1",
                         name: "Kantor Pusat",

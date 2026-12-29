@@ -1,3 +1,9 @@
+## 2026-12-29T07:08:47+07:00 — PWA: tanggal fixture WITA (Codex)
+
+- [F] Basis d8ebcfb. Reproduksi /field/ telepon 29 vs 30 November WITA: Minggu gagal sebelum absen (manifest beda hari) dan umur faktur 31 alih-alih 34 hari. Senin 2/2 lulus.
+- TAMBAH dua regresi kontrak. Fixture menyelaraskan tanggal manifest, kredit dan faktur dengan scope sebelum override. Tanpa perubahan runtime, selector, Android atau API.
+- [BU] Verifikasi browser lengkap dan review independen pada SHA PR. #217 tetap terpisah. Tidak ada deploy.
+
 ## 2026-12-25T09:33:14+07:00 — Supervisi Dependabot #221–223 (Codex)
 
 - [F] #222 UI Automator 2.4.1 (1d7cf19, 7/7) dan #223 Actions F4 (954f565, 8/8) merged. F4 run 51699813092 PASS, rollback digest cocok. Dampak tes CUKUP untuk scope dependensi tersebut.
