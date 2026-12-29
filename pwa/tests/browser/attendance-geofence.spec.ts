@@ -1,15 +1,16 @@
+import { alignMockDay } from "./snapshot-day";
 import { test, expect, freshSnapshotMeta, type Page } from "./session-fixture";
 
 async function verifiedOffice(page: Page) {
     const { MockProvider } = await import("../../src/data/mock");
     const snapshot = await new MockProvider("sales", true).snapshot();
     const meta = freshSnapshotMeta();
+    alignMockDay(snapshot, meta.businessDate);
     await page.route("**/api/v1/sync/snapshot", (route) =>
         route.fulfill({
             json: {
                 ...snapshot,
                 updatedAt: meta.updatedAt,
-                scope: { ...snapshot.scope, business_date: meta.businessDate },
                 office: {
                     id: "1",
                     name: "Kantor Pusat",
