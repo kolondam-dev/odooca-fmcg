@@ -123,7 +123,16 @@ class TestPromoGovernance(TransactionCase):
             "date_from": "2026-09-02", "date_to": "2026-09-02",
             "submission_reference": "CLAIM-RECEIPT",
         }
+        seller = self.env["res.users"].create({
+            "name": "Promo salesperson", "login": "promo_claim_seller",
+            "group_ids": [fields.Command.set(self.env.ref("sales_team.group_sale_salesman").ids)],
+        })
+        with self.assertRaises(AccessError):
+            model.with_user(seller).create(values)
         first = model.create(values)
+        restricted = first.with_user(seller)
+        with self.assertRaises(AccessError):
+            restricted.action_load_sales_lines()
         sales_lines = self.env["sale.order.line"].with_user(manager)
         first.write({"date_from": "2026-09-01", "date_to": "2026-09-01"})
         self.assertNotIn(line, sales_lines.search(first.source_line_domain))
@@ -134,7 +143,14 @@ class TestPromoGovernance(TransactionCase):
         with self.assertRaises(UserError):
             first.action_submit()
         first.supporting_document = b64encode(b"Fixture claim packet")
+        with self.assertRaises(AccessError):
+            restricted.action_submit()
         first.action_submit()
+        with self.assertRaises(AccessError):
+            restricted.action_approve()
+        with self.assertRaises(AccessError):
+            restricted.action_reject()
+        self.assertEqual(first.state, "submitted")
         self.assertEqual(first.total_amount, 1000)
         self.assertEqual(first.agreement_reference, self.program.mou_number)
         second = model.create({**values, "source_line_ids": [fields.Command.set(line.ids)],
@@ -152,6 +168,9 @@ class TestPromoGovernance(TransactionCase):
             second.write({"state": "settled"})
         second.action_approve()
         second.write({"settlement_reference": "BANK-REF", "settlement_date": "2026-09-15"})
+        with self.assertRaises(AccessError):
+            second.with_user(seller).action_settle()
+        self.assertEqual(second.state, "approved")
         second.action_settle()
         self.assertEqual(second.state, "settled")
         self.program.invalidate_recordset()
