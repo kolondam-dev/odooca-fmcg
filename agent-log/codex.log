@@ -989,3 +989,11 @@
 - SESUAIKAN tes kontrak SDK. Tes lokal menerima 37.1 dan menolak app 37.0. Planner memilih semua suite akibat workflow Android, unknown kosong.
 - [BU] Tunggu CI integrasi main 954f565. Emulator API 24/35 dan perangkat memerlukan bukti terpisah. Tanpa deploy.
 - Task managed by codex agent at 2026-12-25T09:33:14+07:00
+
+[2026-12-29T07:07:33+07:00] [INFO] Ledger integrasi d8ebcfb
+- Matriks source, CI dan gap empat PR. Seed lokal PASS. Replay lintas klien belum diuji.
+- Task managed by codex agent at 2026-12-29T07:07:33+07:00
+
+[2026-12-29T07:11:07+07:00] [INFO] Review ledger enam PR
+- Koreksi required checks, job skipped, versi dan authority pricing. Tanpa perubahan policy.
+- Task managed by codex agent at 2026-12-29T07:11:07+07:00
