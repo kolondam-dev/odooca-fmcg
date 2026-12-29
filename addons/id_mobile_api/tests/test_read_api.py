@@ -316,6 +316,19 @@ class TestMobileRead(MobileFixture, TransactionCase):
         self.assertTrue(tiers["default"]["tiers"])
         self.assertIsInstance(tiers["usage"], list)
 
+    def test_snapshot_omits_unrepresentable_approval_names(self):
+        if "fmcg.approval.category" not in self.env:
+            self.skipTest("id_approval tidak terpasang")
+        category = self.env.ref("id_approval.rule_tactical_tier0").sudo().category_id
+        before = self.service()._snapshot_payload()
+        for ranges, amounts in [(True, False), (False, True)]:
+            category.write({"enforce_tier_ranges": ranges, "has_amount_tiers": amounts})
+            after = self.service()._snapshot_payload()
+            self.assertEqual(before["version"], after["version"])
+            block = after["approval_tiers"]["discount"]["default"]
+            self.assertEqual(block["free_zone_max"], before["approval_tiers"]["discount"]["default"]["free_zone_max"])
+            self.assertEqual(block["tiers"], [])
+
     def test_approval_tiers_do_not_change_snapshot_version(self):
         """Regresi CI PR #179: konfigurasi/pemakaian tier di luar digest, agar command offline tidak 'stale'."""
         if "fmcg.approval.category" not in self.env:

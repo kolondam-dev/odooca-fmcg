@@ -74,6 +74,18 @@ describe("previewApproval", () => {
         expect(p.status).toBe("needs");
         expect(p.chain).toEqual(["Supervisor"]);
     });
+    it.each([50_000, 40_000])(
+        "snapshot tanpa nama tier menyerahkan diskon %i ke server",
+        (discount) => {
+            const config = tiers();
+            config.discount.default = { free_zone_max: 0, tiers: [] };
+            const p = previewApproval({ ...base, tiers: config, discount })!;
+            expect(p.status).toBe("needs");
+            expect(p.chain).toEqual([]);
+            expect(p.next).toBeNull();
+            expect(approvalPreviewText(p)).toMatch(/perlu approver$/);
+        },
+    );
     it("rantai berjenjang mengikuti min_discount (≥)", () => {
         const at3 = previewApproval({
             ...base,

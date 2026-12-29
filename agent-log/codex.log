@@ -989,3 +989,7 @@
 - SESUAIKAN tes kontrak SDK. Tes lokal menerima 37.1 dan menolak app 37.0. Planner memilih semua suite akibat workflow Android, unknown kosong.
 - [BU] Tunggu CI integrasi main 954f565. Emulator API 24/35 dan perangkat memerlukan bukti terpisah. Tanpa deploy.
 - Task managed by codex agent at 2026-12-25T09:33:14+07:00
+
+[2026-12-29T07:11:51+07:00] [INFO] Pratinjau BE-18 untuk rentang dan nominal
+- Nama tier disembunyikan jika representasi tidak cukup. Tes preview 18/18. Menunggu Odoo CI.
+- Task managed by codex agent at 2026-12-29T07:11:51+07:00
