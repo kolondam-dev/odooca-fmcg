@@ -11,6 +11,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** In-process key only. Restored data still needs scope and WITA validation. */
+data class HomeEpoch(val generation: Long, val ownerId: String, val companyId: String, val businessDate: String) {
+    val restored: Boolean get() = generation == 0L
+}
+
 data class SessionLease(val ownerId: String, val generation: Long, val csrfToken: String?)
 
 sealed interface SessionAccess<out T> {
@@ -33,6 +38,21 @@ class SessionManager(
     val identity: StateFlow<IdentityDto?> = _identity.asStateFlow()
     private val requestMutex = Mutex()
     private var generation = 0L
+
+    private fun IdentityDto.homeKey(): HomeEpoch? =
+        if ("attendance.approval_only" in capabilities) null
+        else HomeEpoch(generation, id, companyId, businessDate)
+
+    private val _homeEpoch = MutableStateFlow(_identity.value?.homeKey())
+    val homeEpoch = _homeEpoch.asStateFlow()
+
+    /** Publish Home results inside this block, before releasing the session mutex. */
+    suspend fun withHome(epoch: HomeEpoch, block: suspend (IdentityDto, SessionLease) -> Unit) {
+        withOwner(epoch.ownerId) { lease ->
+            val user = _identity.value
+            if (user != null && user.homeKey() == epoch) block(user, lease)
+        }
+    }
 
     val ownerId: String? get() = _identity.value?.id
     val csrfToken: String? get() = store.csrfToken
@@ -65,14 +85,19 @@ class SessionManager(
             }
             store.identityJson = ApiJson.encodeToString(IdentityDto.serializer(), identity)
             store.csrfToken = identity.csrfToken
-            _identity.value = identity
             generation++
+            _homeEpoch.value = identity.homeKey()
+            _identity.value = identity
             if ("attendance.approval_only" !in identity.capabilities) onAuthenticated(identity.id)
             return identity
         } catch (e: ApiException) {
             if (e.status == 401) clearLocked()
             throw e
         }
+    }
+
+    suspend fun logoutHome(epoch: HomeEpoch) = requestMutex.withLock {
+        if (_homeEpoch.value == epoch) clearLocked()
     }
 
     suspend fun logout() = requestMutex.withLock { clearLocked() }
@@ -94,7 +119,8 @@ class SessionManager(
 
     private fun clearLocked() {
         api.clearSession()
-        _identity.value = null
         generation++
+        _homeEpoch.value = null
+        _identity.value = null
     }
 }

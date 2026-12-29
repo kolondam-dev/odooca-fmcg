@@ -9,8 +9,14 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SnapshotDao {
+    @Query("DELETE FROM snapshot WHERE ownerId = :owner")
+    suspend fun deleteFor(owner: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: SnapshotEntity)
+
+    @Query("SELECT * FROM snapshot WHERE ownerId = :owner")
+    suspend fun read(owner: String): SnapshotEntity?
 
     @Query("SELECT * FROM snapshot WHERE ownerId = :owner")
     fun observe(owner: String): Flow<SnapshotEntity?>
@@ -18,6 +24,9 @@ interface SnapshotDao {
 
 @Dao
 interface OutletDao {
+    @Query("SELECT * FROM outlet WHERE ownerId = :owner ORDER BY name")
+    suspend fun read(owner: String): List<OutletEntity>
+
     @Query("SELECT * FROM outlet WHERE ownerId = :owner ORDER BY name")
     fun observe(owner: String): Flow<List<OutletEntity>>
 
