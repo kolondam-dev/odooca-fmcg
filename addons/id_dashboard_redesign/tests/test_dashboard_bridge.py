@@ -55,6 +55,10 @@ class TestDashboardBridge(TransactionCase):
         lines = self.env["sale.order.line"].search(data["line_domain"])
         self.assertEqual(lines.product_id, self.product)
         self.assertEqual(sum(lines.mapped("price_subtotal")), 180)
+        detail = self.bridge.with_user(self.manager).get_sales_detail(data["line_domain"])
+        self.assertEqual((detail["lines"], detail["orders"]), (1, 1))
+        for key in ("gross", "discount", "net", "aov"):
+            self.assertEqual(detail[key], data["total"][key])
         native = self.env.ref("sale.action_orders")
         scope = Domain("order_line", "any", Domain(data["line_domain"]))
         orders = self.env[native.res_model].search(scope)
@@ -95,6 +99,36 @@ class TestDashboardBridge(TransactionCase):
         data = self.read(bridge=self.bridge.with_context(allowed_company_ids=other.ids))
         self.assertEqual(data["total"]["net"], 0)
         self.assertEqual(data["total"]["orders"], 0)
+
+    def test_d7_characterize_removed_sku_in_caller_domain(self):
+        # Characterize the current RPC. Replace with rejection when D7 accepts typed drills.
+        manager = self.bridge.with_user(self.manager)
+        query = {**self.query, "filters": {"sku": {"mode": "in", "ids": [self.product.id]}}}
+        source = self.read(query, manager)
+        domain = source["line_domain"]
+        stripped = [term for term in domain if term[:2] != ["product_id", "in"]]
+        self.assertEqual(len(stripped), len(domain) - 1)
+        self.assertEqual(manager.get_sales_detail(domain)["net"], 180)
+        widened = manager.get_sales_detail(stripped)
+        self.assertEqual((widened["lines"], widened["orders"], widened["net"]), (2, 1, 230))
+        self.assertEqual(self.env["sale.order.line"].search(widened["domain"]), self.sale.order_line)
+
+    def test_d7_explicit_order_cannot_override_access_or_company(self):
+        domain = [["order_id", "=", self.sale.id]]
+        user = new_test_user(self.env, login="d7_no_sales", groups="base.group_user")
+        with self.assertRaises(AccessError):
+            self.bridge.with_user(user).get_sales_detail(domain)
+        own = new_test_user(self.env, login="d7_own", groups="sales_team.group_sale_salesman")
+        scoped = self.bridge.with_user(own)
+        self.assertEqual(scoped.get_sales_detail(domain)["lines"], 0)
+        self.sale.user_id = own
+        self.assertEqual(scoped.get_sales_detail(domain)["net"], 230)
+        other = self.env["res.company"].create({
+            "name": "D7 other company", "currency_id": self.env.company.currency_id.id})
+        # Isolate the explicit company constraint even when record rules are bypassed.
+        detail = self.bridge.sudo().with_context(allowed_company_ids=other.ids).get_sales_detail(domain)
+        self.assertEqual((detail["lines"], detail["orders"], detail["net"]), (0, 0, 0))
+        self.assertFalse(self.env["sale.order.line"].search(detail["domain"]))
 
     def test_action_scope_is_d1_only(self):
         self.assertEqual(self.env.ref("id_dashboard_sales.action_sales_productivity").tag, "id_dashboard_redesign.d1")
