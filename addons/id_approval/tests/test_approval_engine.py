@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from odoo import fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests.common import TransactionCase, tagged
@@ -785,6 +787,26 @@ class TestApprovalEngine(TransactionCase):
         self.assertEqual(req.line_ids[0].actual_approver_id, self.user_mgr)
         with self.assertRaises(AccessError):
             req.line_ids[0].with_user(self.user_mgr).write({"state": "rejected"})
+
+    def test_unregistered_code_does_not_dispatch_product_callback(self):
+        product = self.env["product.template"].create({"name": "SKU standalone", "sale_ok": False})
+        action = product.action_request_new_sku_approval(reason="Test callback registration")
+        request = self.env["fmcg.approval.request"].browse(action["res_id"])
+        request.category_id.code = "standalone_fixture"
+        with patch.object(type(product), "_on_approval_status_change") as callback:
+            request.with_user(self.user_mgr).action_reject(notes="Test")
+            callback.assert_not_called()
+        self.assertEqual(request.state, "rejected")
+
+    def test_registered_callback_rejects_mismatched_configuration(self):
+        product = self.env["product.template"].create({"name": "SKU mismatch", "sale_ok": False})
+        action = product.action_request_new_sku_approval(reason="Test callback configuration")
+        request = self.env["fmcg.approval.request"].browse(action["res_id"])
+        request.category_id.res_model = "res.partner"
+        with self.assertRaisesRegex(UserError, "Dokumen tidak cocok"):
+            request.with_user(self.user_mgr).action_approve(notes="Test")
+        self.assertEqual(request.state, "pending")
+        self.assertFalse(product.sale_ok)
 
     def test_05_rejection_workflow(self):
         """Penolakan pengajuan langsung membatalkan alur dan mengubah status ke rejected."""

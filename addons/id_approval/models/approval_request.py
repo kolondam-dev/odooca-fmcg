@@ -449,11 +449,28 @@ class FmcgApprovalRequest(models.Model):
             rec._decision_writer().write({"state": "cancelled"})
             rec._notify_target_record("cancelled")
 
+    @api.model
+    def _approval_callback_models(self):
+        """Extend in server modules only, alongside the document trigger."""
+        return {
+            "new_sku": "product.template",
+            "partner_credit_limit": "res.partner",
+            "discount_below_hpp": "sale.order",
+            "promo_program_usage": "sale.order",
+            "tactical_discount": "sale.order",
+        }
+
     def _notify_target_record(self, status):
-        """Memanggil callback pada record model target jika tersedia."""
+        """Dispatch only registered process/document pairs."""
+        callbacks = self._approval_callback_models()
         for rec in self:
-            target = self.env[rec.res_model].sudo().browse(rec.res_id).exists()
-            if target and hasattr(target, "_on_approval_status_change"):
+            model = callbacks.get(rec.category_code)
+            if not model:
+                continue
+            if model != rec.res_model or model != rec.category_id.res_model:
+                raise UserError("Dokumen tidak cocok dengan proses workflow.")
+            target = self.env[model].sudo().browse(rec.res_id).exists()
+            if target:
                 target._on_approval_status_change(rec, status)
 
 

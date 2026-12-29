@@ -9,6 +9,12 @@
 - **Hanya approver tier yang ditugaskan** mencegah owner mendahului tier dan pemohon menyetujui sendiri. Untuk penugasan berdasarkan grup, gunakan anggota langsung grup tier. Atasan langsung ditentukan dari karyawan unik pemohon di perusahaan terkait.
 - **Berhenti pada penolakan pertama** adalah default. **Teruskan penolakan ke tier berikutnya** menyimpan keputusan penolakan dan menjadikan keputusan tier terakhir sebagai hasil final. Opsi kedua memerlukan minimal dua tier yang berlaku dan mengaktifkan pembatasan approver. Mengubah konfigurasi berlaku untuk pengajuan baru. Aturan khusus koreksi absensi tetap mengikuti proses HR yang sudah terpasang.
 
+### Registrasi callback dokumen
+
+Modul server memperluas `_approval_callback_models()` bersama pemicu dari dokumen dan tes keputusan. Registrasi bawaan mencakup `new_sku` untuk produk, `partner_credit_limit` untuk mitra, serta `discount_below_hpp`, `promo_program_usage` dan `tactical_discount` untuk pesanan. Kode lain tidak memanggil callback dokumen melalui jalur ini. Pasangan terdaftar yang modelnya berbeda dari konfigurasi atau pengajuan menimbulkan kesalahan. Jangan mengganti kode ketika masih ada pengajuan berjalan karena kode dibaca dari kategori aktif.
+
+Android dan PWA mengikuti hasil server. Pada perintah pesanan mobile, `needs_approval` menunjukkan antrean dan `accepted` menunjukkan penerimaan perintah. Keduanya tidak memberikan hak keputusan. Verifikasi hasil akhir pada dokumen dan riwayat tier Odoo.
+
 ## Sales → Tata Kelola Promosi
 
 - **Monitoring Promosi** menampilkan program, prinsipal, referensi MoU, status, periode, dan transaksi penjualan terkonfirmasi. Jumlah baris SO dan jumlah klaim mencakup semua mata uang. Nominal diskon, potensi klaim, dan klaim selesai pada ringkasan hanya mencakup mata uang program, tanpa konversi. Gunakan kolom dan filter Mata Uang pada detail untuk mencocokkan nominal ringkasan atau melihat transaksi dalam mata uang lain.
