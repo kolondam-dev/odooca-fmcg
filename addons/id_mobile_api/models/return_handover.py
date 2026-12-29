@@ -113,13 +113,23 @@ class StockPicking(models.Model):
         raise UserError(_("No accepted partial or rejected POD matches this delivery and driver."))
 
     def _fmcg_return_reconciliation(self, delivery, receipt):
-        lines = extract_cmd_payload(receipt).get("lines")
+        payload = extract_cmd_payload(receipt)
+        lines = payload.get("lines")
+        # Native validation can split or reduce demand after the driver captured the manifest.
+        original = payload["source"].get("lines")
+        if not isinstance(original, list) or not all(isinstance(row, dict) for row in original):
+            raise UserError(_("The POD has no usable dispatch manifest."))
+        manifest = {str(row.get("id")): row.get("quantity") for row in original}
         if not isinstance(lines, list) or not all(isinstance(line, dict) for line in lines):
             raise UserError(_("The POD has no usable delivery lines."))
         dispatched = delivery.move_ids.filtered(lambda move: move.state == "done")
         reported = {str(line.get("id")): line.get("received") for line in lines}
         if len(reported) != len(lines) or set(reported) != {str(move.id) for move in dispatched}:
             raise UserError(_("The POD lines do not match the completed delivery."))
+        if len(manifest) != len(original) or manifest.keys() != reported.keys() or any(
+            type(qty) is not int or not 0 < qty <= 1_000_000_000 for qty in manifest.values()
+        ):
+            raise UserError(_("The dispatch manifest does not match the POD lines."))
         returned = defaultdict(float)
         for move in self.move_ids.filtered(lambda move: move.state == "done"):
             returned[move.origin_returned_move_id.id] += move.product_uom._compute_quantity(
@@ -141,6 +151,13 @@ class StockPicking(models.Model):
                 received, sent, precision_rounding=uom.rounding,
             ) > 0:
                 raise UserError(_("Invalid POD receipt quantity for %s.", move.product_id.display_name))
+            planned = manifest[str(move.id)]
+            if float_compare(planned, sent, precision_rounding=uom.rounding):
+                discrepancy = True
+                report.append(_("%(product)s: manifest %(planned)s, dispatched %(sent)s %(unit)s") % {
+                    "product": move.product_id.display_name, "planned": planned,
+                    "sent": float_repr(sent, 6).rstrip("0").rstrip("."), "unit": uom.name,
+                })
             expected = sent - received
             actual = returned[move.id]
             has_return |= float_compare(expected, 0, precision_rounding=uom.rounding) > 0

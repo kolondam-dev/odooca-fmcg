@@ -38,13 +38,10 @@ class TestReturnHandover(EvidenceFixture, TransactionCase):
         })
         picking.action_confirm()
         picking.action_assign()
-        picking.move_ids.quantity = quantity
-        picking.move_ids.picked = True
-        picking.button_validate()
-        self.assertEqual(picking.state, "done")
+        self.assertEqual(picking.state, "assigned")
         return picking
 
-    def _return_with_pod(self, returned):
+    def _return_with_pod(self, returned, sent=10):
         delivery = self._delivery(10)
         workday = self.env["id.mobile.workday"].with_user(self.mobile).with_company(self.company)
         manifest, = workday._snapshot_payload()["deliveries"]
@@ -83,6 +80,13 @@ class TestReturnHandover(EvidenceFixture, TransactionCase):
         receipt.invalidate_recordset(["create_date"])
         accepted = workday._snapshot_payload()["accepted_delivery_pods"]
         self.assertEqual(accepted[delivery.name], command["client_uuid"])
+        self.assertEqual(manifest["lines"][0]["quantity"], 10)
+        delivery.move_ids.quantity = sent
+        delivery.move_ids.picked = True
+        delivery.with_context(skip_backorder=True, picking_ids_not_to_backorder=delivery.ids).button_validate()
+        self.assertEqual(delivery.state, "done")
+        self.assertEqual(delivery.move_ids.quantity, sent)
+        before = quant._get_available_quantity(self.product, self.warehouse.lot_stock_id)
         wizard = self.env["stock.return.picking"].with_company(self.company).with_context(
             active_model="stock.picking", active_id=delivery.id, active_ids=delivery.ids,
         ).create({"picking_id": delivery.id})
@@ -139,3 +143,30 @@ class TestReturnHandover(EvidenceFixture, TransactionCase):
                 allowed_company_ids=[self.foreign.id],
             ).action_fmcg_confirm_return_handover()
         self.assertFalse(picking.fmcg_handover_received_at)
+
+    def test_manifest_short_dispatch_requires_explanation(self):
+        picking, _pod = self._return_with_pod(2, sent=8)
+        self.env.user.write({"group_ids": [Command.link(self.env.ref("stock.group_stock_manager").id)]})
+        quant = self.env["stock.quant"].with_company(self.company)
+        before = quant._get_available_quantity(self.product, self.warehouse.lot_stock_id)
+        with self.assertRaises(UserError):
+            picking.action_fmcg_confirm_return_handover()
+        self.assertFalse(picking.fmcg_handover_pod)
+        picking.fmcg_handover_note = "Two units not dispatched"
+        self.assertTrue(picking.action_fmcg_confirm_return_handover())
+        self.assertIn("manifest 10", picking.fmcg_handover_summary)
+        self.assertIn("dispatched 8", picking.fmcg_handover_summary)
+        self.assertEqual(quant._get_available_quantity(self.product, self.warehouse.lot_stock_id), before)
+
+    def test_different_driver_pod_cannot_sign_handover(self):
+        picking, pod = self._return_with_pod(4)
+        self.env.user.write({"group_ids": [Command.link(self.env.ref("stock.group_stock_manager").id)]})
+        delivery = picking.move_ids.origin_returned_move_id.picking_id
+        self.assertNotEqual(pod.user_id, self.other)
+        delivery.user_id = self.other
+        with self.assertRaises(UserError):
+            picking.action_fmcg_confirm_return_handover()
+        self.assertFalse(picking.fmcg_handover_pod)
+        self.assertFalse(picking.fmcg_handover_received_by)
+        self.assertFalse(picking.fmcg_handover_received_at)
+        self.assertFalse(picking.fmcg_handover_summary)

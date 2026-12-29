@@ -999,3 +999,7 @@
 - Pertahankan riwayat kedua sisi, tambah tes manifest, bukti, POD, wizard retur, perusahaan dan replay.
 - Runtime Odoo dan review independen belum terverifikasi.
 - Task managed by codex agent at 2026-12-29T07:07:42+07:00
+
+[2026-12-29T07:11:17+07:00] [INFO] fix(wms): rekonsiliasi manifest awal dengan pengiriman aktual
+- Manifest 10, POD 6, kirim 8, retur 2 wajib catatan. Uji pergantian driver tanpa audit. Manifest tanpa detail ditolak.
+- Task managed by codex agent at 2026-12-29T07:11:17+07:00

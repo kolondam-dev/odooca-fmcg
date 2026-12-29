@@ -1,3 +1,8 @@
+## 2026-12-29 — Codex #227 — TAMBAH — fix(wms): rekonsiliasi manifest awal dengan pengiriman aktual
+
+- [F] Manifest 10, POD 6, kirim 8, retur 2 wajib catatan. Uji pergantian driver tanpa audit. Manifest tanpa detail ditolak.
+- [BU] CI exact HEAD dan review independen masih diperlukan.
+
 ## 2026-12-29 — Codex WMS #216 — TAMBAH
 
 - [F] Integrasi lokal d8ebcfbc + b4590eba. Tes id_mobile_api memakai manifest driver, foto, process_command, baca balik accepted, wizard retur dan button_validate. Replay UUID sama, payload berbeda, manajer perusahaan lain dan saldo stok diuji di level model.
