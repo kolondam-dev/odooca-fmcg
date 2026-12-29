@@ -1,3 +1,9 @@
+## 2026-12-29 — Codex — Pratinjau tier BE-18
+
+- [F] Basis d8ebcfb. Snapshot hanya mengenal minimum persen. Untuk rentang atau nominal, kirim tiers kosong agar pratinjau tetap generik dan zona bebas tetap berlaku. Tidak mengubah kontrak, otorisasi atau kode produksi klien. Snapshot lama perlu disegarkan.
+- TAMBAH tes SO mobile (5% hanya BM, 4% setelah minimum BM menjadi 4,5% ditolak), snapshot service dan PWA. Vitest preview 18/18, Ruff, manifest dan 43 invariant lulus.
+- [BU] CI install/upgrade, review independen, perangkat Android dan refresh offline. Koordinasi PWA terbatas pada tests/approval-preview.test.ts.
+
 ## 2026-12-25T09:33:14+07:00 — Supervisi Dependabot #221–223 (Codex)
 
 - [F] #222 UI Automator 2.4.1 (1d7cf19, 7/7) dan #223 Actions F4 (954f565, 8/8) merged. F4 run 51699813092 PASS, rollback digest cocok. Dampak tes CUKUP untuk scope dependensi tersebut.

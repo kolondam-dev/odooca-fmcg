@@ -120,6 +120,10 @@ class FmcgApprovalCategory(models.Model):
 
         def block(principal_id):
             free = category._free_zone_limit(principal_id)
+            # BE-18 only represents cumulative minimum percentages. An empty
+            # list keeps the free zone but prevents guessed names and fallback.
+            if category.enforce_tier_ranges or category.has_amount_tiers:
+                return {"free_zone_max": free, "tiers": []}
             tiers = [
                 {"min_discount": r.min_discount, "approver": r.name}
                 for r in category._rules_for_principal(principal_id, free_zone=False)

@@ -755,6 +755,26 @@ class TestApprovalEngine(TransactionCase):
         self.assertAlmostEqual(entry["discount_amount"], 3000.0, places=2)
         self.assertAlmostEqual(entry["gross_amount"], 60000.0, places=2)
 
+        category.enforce_tier_ranges = True
+        strict = category._mobile_snapshot_payload(
+            [principal.id], [], order.user_id, order.company_id, order.date_order)
+        self.assertEqual(strict["principals"][str(principal.id)], {"free_zone_max": 6.0, "tiers": []})
+
+    def test_mobile_range_preview_defers_to_order_submission(self):
+        category = self._free_zone_rule().category_id
+        category.enforce_tier_ranges = True
+        spv, manager, _director = category._rules_for_principal()
+        spv.max_discount = 3.0
+        manager.max_discount = 7.0
+        payload = category._mobile_snapshot_payload(
+            [], [], self.env.user, self.env.company, fields.Datetime.now())
+        self.assertEqual(payload["default"], {"free_zone_max": 0.0, "tiers": []})
+        request = self._tactical_order(discount=5.0)._mobile_auto_request_approvals()
+        self.assertEqual(request.line_ids.mapped("rule_id"), manager)
+        manager.min_discount = 4.5
+        with self.assertRaisesRegex(UserError, "Workflow belum memiliki tier"):
+            self._tactical_order(discount=4.0)._mobile_auto_request_approvals()
+
     def test_35_mobile_snapshot_payload_order_scope_has_no_usage(self):
         payload = self.env["fmcg.approval.category"]._mobile_snapshot_payload(
             principal_ids=[], partner_ids=[self.partner_tempo.id],
