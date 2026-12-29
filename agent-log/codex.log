@@ -989,3 +989,11 @@
 - SESUAIKAN tes kontrak SDK. Tes lokal menerima 37.1 dan menolak app 37.0. Planner memilih semua suite akibat workflow Android, unknown kosong.
 - [BU] Tunggu CI integrasi main 954f565. Emulator API 24/35 dan perangkat memerlukan bukti terpisah. Tanpa deploy.
 - Task managed by codex agent at 2026-12-25T09:33:14+07:00
+
+[2026-12-29T07:06:41+07:00] [INFO] Audit D1/D7 dan tes scope detail
+- Basis d8ebcfb. TAMBAH TransactionCase SKU, ACL dan perusahaan. Ruff dan 16 manifest lulus. [BU] Odoo dan review independen.
+- Task managed by codex agent at 2026-12-29T07:06:41+07:00
+
+[2026-12-29T07:10:52+07:00] [INFO] D7 karakterisasi domain
+- TAMBAH kasus hapus SKU. Belum memperbaiki drift. Tanpa perubahan KPI.
+- Task managed by codex agent at 2026-12-29T07:10:52+07:00

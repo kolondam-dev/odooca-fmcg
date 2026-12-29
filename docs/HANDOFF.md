@@ -1,3 +1,13 @@
+## 2026-12-29T07:10:52+07:00 — D7, karakterisasi sebelum perbaikan (Codex)
+
+- [F] RPC saat ini hanya menerima domain. Tes menghapus satu predikat SKU dan mengharapkan 180 menjadi 230 di SO yang sama. CI diharapkan hijau untuk karakterisasi. [BU] Drift tetap terbuka. Ganti ekspektasi dengan penolakan saat kontrak drill bertipe mencakup grup dan bulan historis serta jalur native. Tunggu CI dan review independen.
+
+## 2026-12-29T07:06:41+07:00 — Dashboard D1/D7 (Codex)
+
+- [F] Basis d8ebcfb. OWL action.js meneruskan domain ke get_sales_detail. Server membatasi role, record rules, perusahaan aktif, SO confirmed dan baris produk. Caller bisa melepas tanggal dan SKU dalam cakupan aksesnya. Berikutnya gunakan query D1 tervalidasi dan kunci drill bertipe, termasuk bulan historis dan grup tanpa dimensi. Bangun domain di server untuk detail dan aksi native. Uji penolakan domain mentah dan rekonsiliasi per grup.
+- [F] Gross D1/D7 = subtotal bertanda + diskon persen baris, net = subtotal. Reward negatif tanpa diskon persen mengurangi keduanya bila baris lolos filter. id_promo_governance menghitung nilai absolut reward negatif di promo_discount_amount. Jangan menjumlahkan ulang. [BU] Konfirmasi atribusi reward dan footer sebelum mengubah KPI. Koordinasikan contoh SO campuran dan refund posted dengan tim seed tanpa mengubah seed.
+- TAMBAH tes post_install /id_dashboard_redesign untuk SKU campuran, akses non-Sales, own-only dan perusahaan pada D7. Trigger addons/id_dashboard_redesign/tests. Ruff dan 16 manifest lulus. [BU] Odoo tidak terpasang, perlu CI install/upgrade dan review independen. Desain D1 tetap. Prioritas D2, D5, D3/D4, D6 dengan layanan Sales, Monetary dan WMS yang ada.
+
 ## 2026-12-25T09:33:14+07:00 — Supervisi Dependabot #221–223 (Codex)
 
 - [F] #222 UI Automator 2.4.1 (1d7cf19, 7/7) dan #223 Actions F4 (954f565, 8/8) merged. F4 run 51699813092 PASS, rollback digest cocok. Dampak tes CUKUP untuk scope dependensi tersebut.
