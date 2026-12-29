@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="stock_picking_return_handover_form" model="ir.ui.view">
+        <field name="name">stock.picking.return.handover.form</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/notebook" position="inside">
+                <page name="fmcg_return_handover" string="Driver Return Handover" groups="stock.group_stock_manager"
+                      invisible="not fmcg_handover_available">
+                    <field name="fmcg_handover_available" invisible="1"/>
+                    <group>
+                        <field name="fmcg_handover_note" readonly="fmcg_handover_received_at"/>
+                        <field name="fmcg_handover_received_by"/>
+                        <field name="fmcg_handover_received_at"/>
+                        <field name="fmcg_handover_summary"/>
+                    </group>
+                    <button type="object" name="action_fmcg_confirm_return_handover"
+                            string="Confirm Warehouse Handover" class="btn-primary"
+                            invisible="state != 'done' or fmcg_handover_received_at"/>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

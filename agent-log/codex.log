@@ -989,3 +989,13 @@
 - SESUAIKAN tes kontrak SDK. Tes lokal menerima 37.1 dan menolak app 37.0. Planner memilih semua suite akibat workflow Android, unknown kosong.
 - [BU] Tunggu CI integrasi main 954f565. Emulator API 24/35 dan perangkat memerlukan bukti terpisah. Tanpa deploy.
 - Task managed by codex agent at 2026-12-25T09:33:14+07:00
+
+[2026-11-29T07:01:35+07:00] [INFO] Serah terima retur driver ke SPV gudang
+- Tambah konfirmasi pada retur native dan rekonsiliasi POD tanpa mutasi stok ulang.
+- Tambah regresi Odoo. Slice berikutnya slotting dan putaway setelah master lokasi diverifikasi.
+- Task managed by codex agent at 2026-11-29T07:01:35+07:00
+
+[2026-12-29T07:07:42+07:00] [INFO] WMS #216 integrasi terisolasi
+- Pertahankan riwayat kedua sisi, tambah tes manifest, bukti, POD, wizard retur, perusahaan dan replay.
+- Runtime Odoo dan review independen belum terverifikasi.
+- Task managed by codex agent at 2026-12-29T07:07:42+07:00

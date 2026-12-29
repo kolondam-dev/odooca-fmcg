@@ -1,3 +1,8 @@
+## 2026-12-29 — Codex WMS #216 — TAMBAH
+
+- [F] Integrasi lokal d8ebcfbc + b4590eba. Tes id_mobile_api memakai manifest driver, foto, process_command, baca balik accepted, wizard retur dan button_validate. Replay UUID sama, payload berbeda, manajer perusahaan lain dan saldo stok diuji di level model.
+- [BU] Jalankan suite Odoo 19 /id_mobile_api di CI dan review independen sebelum menerima. Belum menguji HTTP/perangkat, lot dan penolakan penuh. Jam create_date fixture diselaraskan ke waktu beku. Tanpa perubahan seed/deploy.
+
 ## 2026-12-25T09:33:14+07:00 — Supervisi Dependabot #221–223 (Codex)
 
 - [F] #222 UI Automator 2.4.1 (1d7cf19, 7/7) dan #223 Actions F4 (954f565, 8/8) merged. F4 run 51699813092 PASS, rollback digest cocok. Dampak tes CUKUP untuk scope dependensi tersebut.
@@ -36,6 +41,13 @@
 
 - [F] Tes dua transaksi (tanpa perubahan kode produksi): validasi accounting vs rekonsiliasi native (penunggu diblokir, saldo dibaca ulang 600 < klaim 1000, ditolak, nol pembayaran, state tetap `cashier_validated`); verifikasi transfer vs tolak pada penerimaan yang sama, kedua urutan. Sisa K38: validasi vs pembatalan SJP. `collection_v2` tetap OFF.
 
+
+## Serah terima retur driver ke SPV gudang (codex)
+
+- Odoo mencatat konfirmasi pada retur native yang sudah divalidasi, dengan POD partial/rejected yang cocok. Ringkasan per baris membandingkan unit yang seharusnya kembali dan unit diterima. Selisih perlu catatan SPV. Konfirmasi menyimpan penerima, waktu, dan tautan POD tanpa mutasi stok baru.
+- Slice awal memakai hak akses Warehouse Manager dan satu konfirmasi per POD. Jumlah tiap lot dan kondisi stok tetap mengikuti penerimaan native Odoo.
+- Dampak tes TAMBAH. Regresi mencakup mutasi stok native, akses SPV, replay konfirmasi, dan catatan selisih. Runtime Odoo menunggu CI.
+- Berikutnya slotting dan putaway. Blueprint FEFO mensyaratkan master rak/bin, kapasitas, dan aturan penempatan yang terverifikasi sebelum aktivasi.
 ## 2026-11-29 — [BU] BE-20e 3/n PR #219: perbaikan HOLD (claude-dev)
 
 - [F] Regresi dipulihkan: penerimaan tunai boleh jurnal kas ATAU bank (perilaku #214), transfer wajib bank; tes regresi menambah kasus tunai ke jurnal bank.
