@@ -1,3 +1,4 @@
+import { alignMockDay } from "./snapshot-day";
 import {
     checkIn,
     expect,
@@ -76,10 +77,10 @@ for (const withAggregate of [false, true]) {
         context,
     }) => {
         const snapshot = await new MockProvider("sales", true).snapshot();
+        const meta = freshSnapshotMeta();
+        alignMockDay(snapshot, meta.businessDate);
         const day = (n: number) => {
-            const [y, m, d] = freshSnapshotMeta()
-                .businessDate.split("-")
-                .map(Number);
+            const [y, m, d] = meta.businessDate.split("-").map(Number);
             return new Date(Date.UTC(y, m - 1, d + n))
                 .toISOString()
                 .slice(0, 10);
@@ -115,16 +116,11 @@ for (const withAggregate of [false, true]) {
                 invoices,
             },
         };
-        const meta = freshSnapshotMeta();
         await page.route("**/api/v1/sync/snapshot", (route) =>
             route.fulfill({
                 json: {
                     ...snapshot,
                     updatedAt: meta.updatedAt,
-                    scope: {
-                        ...snapshot.scope,
-                        business_date: meta.businessDate,
-                    },
                     office: {
                         id: "1",
                         name: "Kantor Pusat",

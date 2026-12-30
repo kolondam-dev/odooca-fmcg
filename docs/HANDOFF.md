@@ -1,3 +1,22 @@
+## 2026-12-30T23:00:21+07:00 — DEV-03A #217, sinkronisasi privat (Codex)
+
+- [F] Parent 5d44c4dfcca5c5fdb18cf9f01183cdeb2027a2f6 dan main ba893e66de69670357d4c5c7e8e67907032c5809. Log main dipertahankan, enam entri DEV-03A dipulihkan dari 1a248cc0. Alur Android mempertahankan SDK 37.1 revisi 1, pemeriksaan major/minor dan opsi recovery.
+- Dampak test **TAMBAH**. Periksa 17 kegagalan browser terdahulu terhadap perbaikan tanggal WITA #229 serta uji ulang antrean dan recovery pada sumber baru. Bukti lama hanya berlaku untuk sumber terdahulu.
+- [BU] CI pada checkout gabungan baru, force-stop dan reboot API 35, API 24 dan perangkat fisik. Tunggu otorisasi terpisah untuk dispatch manual dan review maintainer. Merge HOLD.
+
+## 2026-12-29T07:08:47+07:00 — PWA: tanggal fixture WITA (Codex)
+
+- [F] Basis d8ebcfb. Reproduksi /field/ telepon 29 vs 30 November WITA: Minggu gagal sebelum absen (manifest beda hari) dan umur faktur 31 alih-alih 34 hari. Senin 2/2 lulus.
+- TAMBAH dua regresi kontrak. Fixture menyelaraskan tanggal manifest, kredit dan faktur dengan scope sebelum override. Tanpa perubahan runtime, selector, Android atau API.
+- [BU] Verifikasi browser lengkap dan review independen pada SHA PR. #217 tetap terpisah. Tidak ada deploy.
+
+## 2026-12-25T09:33:14+07:00 — Supervisi Dependabot #221–223 (Codex)
+
+- [F] #222 UI Automator 2.4.1 (1d7cf19, 7/7) dan #223 Actions F4 (954f565, 8/8) merged. F4 run 51699813092 PASS, rollback digest cocok. Dampak tes CUKUP untuk scope dependensi tersebut.
+- [F] #221 Compose BOM 2026.12.00 memerlukan penyesuaian compileSdk ke 37.1. Runner mengonfirmasi Pkg.Revision=1. minSdk 24 dan targetSdk 35 tetap.
+- SESUAIKAN tes kontrak SDK. Tes lokal menerima 37.1 dan menolak app 37.0. Planner memilih semua suite akibat workflow Android, unknown kosong.
+- [BU] Tunggu CI integrasi main 954f565. Emulator API 24/35 dan perangkat memerlukan bukti terpisah. Tanpa deploy.
+
 ## 2026-11-29 — [A] PR #220: sinkron main 96e79ac (claude-dev)
 
 - [F] Rebase di atas `96e79ac` (konflik hanya `docs/HANDOFF.md`, kedua sisi dipertahankan); planner `unknown` kosong. CI diulang pada SHA hasil sinkronisasi. Tanpa perubahan kode produksi. `collection_v2` tetap OFF.

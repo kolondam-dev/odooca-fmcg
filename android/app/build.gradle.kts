@@ -26,7 +26,9 @@ if (deviceSystemTls) {
 
 android {
     namespace = "com.kolondam.odooca.field"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.kolondam.odooca.field"

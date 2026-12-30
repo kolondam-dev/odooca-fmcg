@@ -1,3 +1,4 @@
+import { alignMockDay } from "./snapshot-day";
 import { test, expect, checkIn, freshSnapshotMeta } from "./session-fixture";
 import { MockProvider } from "../../src/data/mock";
 import { saveVisitPhoto } from "./visit-helpers";
@@ -10,14 +11,14 @@ async function serveSnapshot(
     change: (snapshot: Snapshot) => void,
 ) {
     const snapshot = await new MockProvider("sales", true).snapshot();
-    change(snapshot);
     const meta = freshSnapshotMeta();
+    alignMockDay(snapshot, meta.businessDate);
+    change(snapshot);
     await page.route("**/api/v1/sync/snapshot", (route) =>
         route.fulfill({
             json: {
                 ...snapshot,
                 updatedAt: meta.updatedAt,
-                scope: { ...snapshot.scope, business_date: meta.businessDate },
                 office: {
                     id: "1",
                     name: "Kantor Pusat",
