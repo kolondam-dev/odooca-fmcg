@@ -21,6 +21,10 @@ on:
         required: false
         default: true
         type: boolean
+      home_only:
+        description: Verify only Home on disposable API 35 at the exact dispatch SHA
+        type: boolean
+        default: false
       emulator_smoke:
         description: Run optional emulator smoke on API 24 and 35
         type: boolean
@@ -59,11 +63,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-${{ github.event_name == 'workflow_dispatch' && inputs.home_only && format('home-{0}', github.run_id) || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' || !inputs.home_only }}
 
 jobs:
   changes:
+    if: github.event_name != 'workflow_dispatch' || !inputs.home_only
     name: Android impact plan
     runs-on: ubuntu-24.04
     outputs:
@@ -236,7 +241,7 @@ jobs:
           retention-days: 14
 
   android-gate:
-    if: always()
+    if: always() && (github.event_name != 'workflow_dispatch' || !inputs.home_only)
     needs: [changes, guards, domain-tests, data-tests, build]
     runs-on: ubuntu-24.04
     steps:
@@ -262,7 +267,7 @@ jobs:
 
   emulator-smoke:
     name: Optional emulator smoke (API ${{ matrix.api }})
-    if: github.event_name == 'workflow_dispatch' && inputs.emulator_smoke
+    if: github.event_name == 'workflow_dispatch' && inputs.emulator_smoke && !inputs.home_only
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -324,7 +329,7 @@ jobs:
 
   apk-odoo:
     name: Optional B09 APK to Odoo (API ${{ inputs.b09_api }})
-    if: github.event_name == 'workflow_dispatch' && inputs.b09
+    if: github.event_name == 'workflow_dispatch' && inputs.b09 && !inputs.home_only
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -396,7 +401,7 @@ jobs:
 
   device-fixture-apk:
     name: Optional POCO M3 fixture APKs
-    if: github.event_name == 'workflow_dispatch' && inputs.device_fixture
+    if: github.event_name == 'workflow_dispatch' && inputs.device_fixture && !inputs.home_only
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -451,3 +456,79 @@ jobs:
             ${{ runner.temp }}/poco-apk/build.txt
           if-no-files-found: error
           retention-days: 3
+
+  home-api35:
+    if: github.event_name == 'workflow_dispatch' && inputs.home_only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      HOME_EXPECTED_SHA: ${{ inputs.ref }}
+      WORKFLOW_SHA: ${{ github.workflow_sha }}
+      DEV02A_ODOO_IMAGE: odooca-fmcg-odoo:home
+      DEV02A_POSTGRES_IMAGE: postgres:16
+    steps:
+      - name: Reject unrelated options and mismatched revisions
+        env:
+          MIXED: ${{ inputs.emulator_smoke || inputs.emulator_ui || inputs.b09 || inputs.device_fixture }}
+          B09_API: ${{ inputs.b09_api }}
+          DATABASE: ${{ inputs.device_database }}
+          ORIGIN: ${{ inputs.device_origin }}
+          CA: ${{ inputs.device_ca_base64 }}
+        run: |
+          set -eu
+          [[ "$MIXED" == false && "$B09_API" == 35 ]]
+          [[ -z "$DATABASE" && -z "$ORIGIN" && -z "$CA" ]]
+          [[ "$HOME_EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$HOME_EXPECTED_SHA" == "$WORKFLOW_SHA" && "$WORKFLOW_SHA" == "$GITHUB_SHA" ]]
+          printf 'ANDROID_HOME=%s/home-sdk\nANDROID_SDK_ROOT=%s/home-sdk\n' "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check Home commit before preparing the device
+        run: android/tools/verify_dev_home_runner.sh --attest
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17.0.17+10'
+      - name: Prepare isolated API 35 and local disposable backend
+        run: |
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          bash android/tools/install_emulator_sdk.sh 35
+          docker build -t "$DEV02A_ODOO_IMAGE" .
+          docker pull "$DEV02A_POSTGRES_IMAGE"
+      - name: Run Home instrumentation
+        run: android/tools/verify_dev_home_runner.sh 35 "$RUNNER_TEMP/home-evidence"
+      - name: Require successful cleanup and complete evidence
+        if: always()
+        run: |
+          dir="$RUNNER_TEMP/home-evidence"
+          if [[ ! -s "$dir/result.txt" ]]; then
+            mkdir -p "$dir"
+            printf 'result=failed phase=preflight_or_interrupted\ncleanup=unverified\n' > "$dir/result.txt"
+            exit 1
+          fi
+          grep -Fxq 'cleanup=passed' "$dir/result.txt"
+          grep -Fxq 'result=passed' "$dir/result.txt"
+          for file in cold.xml restored.xml other.xml run.tsv source.sha256 apk.sha256 audit.txt cleanup.tsv events.txt; do
+            test -s "$dir/$file"
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: home-api35-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/home-evidence/cold.xml
+            ${{ runner.temp }}/home-evidence/restored.xml
+            ${{ runner.temp }}/home-evidence/other.xml
+            ${{ runner.temp }}/home-evidence/run.tsv
+            ${{ runner.temp }}/home-evidence/source.sha256
+            ${{ runner.temp }}/home-evidence/apk.sha256
+            ${{ runner.temp }}/home-evidence/audit.txt
+            ${{ runner.temp }}/home-evidence/cleanup.tsv
+            ${{ runner.temp }}/home-evidence/events.txt
+            ${{ runner.temp }}/home-evidence/result.txt

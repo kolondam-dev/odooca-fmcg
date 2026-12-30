@@ -6,6 +6,7 @@ import json
 import re
 import runpy
 import subprocess
+import sys
 import unittest
 import zipfile
 from pathlib import Path
@@ -145,7 +146,8 @@ class TestAndroidBootstrapContract(unittest.TestCase):
     def test_workflow_uses_wrapper_and_publishes_stable_gate(self):
         workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
         self.assertIn("android-gate", workflow["jobs"])
-        self.assertEqual(workflow["jobs"]["android-gate"]["if"], "always()")
+        self.assertEqual(workflow["jobs"]["android-gate"]["if"],
+                         "always() && (github.event_name != 'workflow_dispatch' || !inputs.home_only)")
 
         source = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("./gradlew --no-daemon :core:domain:test", source)
@@ -167,7 +169,7 @@ class TestAndroidBootstrapContract(unittest.TestCase):
         jobs = workflow["jobs"]
         self.assertEqual(
             jobs["emulator-smoke"]["if"],
-            "github.event_name == 'workflow_dispatch' && inputs.emulator_smoke",
+            "github.event_name == 'workflow_dispatch' && inputs.emulator_smoke && !inputs.home_only",
         )
         self.assertEqual(jobs["emulator-smoke"]["strategy"]["matrix"]["api"], [24, 35])
         self.assertEqual(
@@ -182,7 +184,8 @@ class TestAndroidBootstrapContract(unittest.TestCase):
         jobs = workflow["jobs"]
         self.assertNotIn("device-fixture-apk", jobs["android-gate"]["needs"])
         job = jobs["device-fixture-apk"]
-        self.assertEqual(job["if"], "github.event_name == 'workflow_dispatch' && inputs.device_fixture")
+        self.assertEqual(job["if"],
+                         "github.event_name == 'workflow_dispatch' && inputs.device_fixture && !inputs.home_only")
         artifact = job["steps"][-1]["with"]["path"]
         self.assertEqual(
             {line.rsplit("/", 1)[-1] for line in artifact.splitlines()},
@@ -284,6 +287,108 @@ class TestAndroidBootstrapContract(unittest.TestCase):
         self.assertNotIn("com.sun", source)
 
 
+
+class TestHomeOnly(unittest.TestCase):
+    def setUp(self):
+        self.workflow = yaml.safe_load(WORKFLOW.read_text())
+        self.jobs = self.workflow["jobs"]
+        self.home = self.jobs["home-api35"]
+
+    def test_manual_only_isolated_from_normal_graph(self):
+        events = self.workflow[True]
+        option = events["workflow_dispatch"]["inputs"]["home_only"]
+        self.assertEqual(option["type"], "boolean")
+        self.assertIs(option["default"], False)
+        self.assertNotIn("home_only", events["workflow_call"]["inputs"])
+        self.assertEqual(self.home["if"], "github.event_name == 'workflow_dispatch' && inputs.home_only")
+        normal = "github.event_name != 'workflow_dispatch' || !inputs.home_only"
+        self.assertEqual(self.jobs["changes"]["if"], normal)
+        self.assertEqual(self.jobs["android-gate"]["if"], f"always() && ({normal})")
+        self.assertNotIn("needs", self.home)
+        for name in ("guards", "domain-tests", "data-tests", "build"):
+            self.assertIn("changes", self.jobs[name]["needs"])
+            self.assertNotIn("always()", self.jobs[name].get("if", ""))
+        concurrency = self.workflow["concurrency"]
+        self.assertEqual(concurrency["cancel-in-progress"], "${{ " + normal + " }}")
+        self.assertEqual(concurrency["group"], "android-${{ " + self.home["if"]
+                         + " && format('home-{0}', github.run_id) || github.ref }}")
+
+    def test_dispatch_rejects_mixed_options_and_wrong_revision(self):
+        gate = self.home["steps"][0]
+        self.assertEqual(gate["env"]["MIXED"],
+                         "${{ inputs.emulator_smoke || inputs.emulator_ui || inputs.b09 || inputs.device_fixture }}")
+        for key, source in (("DATABASE", "database"), ("ORIGIN", "origin"), ("CA", "ca_base64")):
+            self.assertEqual(gate["env"][key], "${{ inputs.device_" + source + " }}")
+        sha = "ab" * 20
+        valid = dict(MIXED="false", B09_API="35", DATABASE="", ORIGIN="", CA="", HOME_EXPECTED_SHA=sha,
+                     WORKFLOW_SHA=sha, GITHUB_SHA=sha, GITHUB_ENV="/dev/null", RUNNER_TEMP="/tmp")
+        invalid = [dict(MIXED="true", B09_API="35-recovery"), dict(B09_API="35-recovery"),
+                   dict(MIXED="true"), dict(B09_API="24"), dict(DATABASE="x"), dict(ORIGIN="x"), dict(CA="x"),
+                   dict(HOME_EXPECTED_SHA="main"), dict(WORKFLOW_SHA="c" * 40), dict(GITHUB_SHA="d" * 40)]
+        for bad in (sha.upper(), sha[:-1], "g" * 40):
+            invalid.append(dict(HOME_EXPECTED_SHA=bad, GITHUB_SHA=bad, WORKFLOW_SHA=bad))
+        for change in [{}, *invalid]:
+            with self.subTest(change=change):
+                result = subprocess.run(["bash", "-c", gate["run"]], env=valid | change)
+                self.assertEqual(result.returncode == 0, not change)
+
+    def test_home_evidence_requires_complete_matching_phase(self):
+        tool = ANDROID / "tools/dev_home_tls.py"
+        run = "a22a5b03-f435-4b9d-8b3a-d7cc94547d90"
+        cls = "com.kolondam.odooca.field.HomeFlowTest"
+        method = "assignedOutletAfterLogin"
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "raw").write_text("".join(
+                f"INSTRUMENTATION_STATUS: class={cls}\nINSTRUMENTATION_STATUS: test={method}\n"
+                f"INSTRUMENTATION_STATUS_CODE: {code}\n" for code in (1, 0)
+            ) + "INSTRUMENTATION_CODE: -1\n")
+            xml = root / "junit.xml"
+            events = ""
+            for step, slot, sequence in (
+                ("cold", "first", "bootstrap fault-cold live snapshot offline"),
+                ("restored", "replay", "fault-offline expired fault-expired"),
+                ("other", "first", "second bootstrap fault-second finish snapshot"),
+            ):
+                events += sequence.replace(" ", "\n") + "\n"
+                (root / "events").write_text(events)
+                cmd = [sys.executable, str(tool), "verify", tmp, run, slot, step]
+                valid = (f'<testsuite uuid="{run}" phase="{slot}" tests="1" failures="0" skipped="0">'
+                         f'<testcase classname="{cls}" name="{method}" /></testsuite>')
+                xml.write_text(valid)
+                result = subprocess.run(cmd, text=True, capture_output=True, check=True)
+                self.assertEqual(result.stdout.strip(), valid.replace(f' uuid="{run}"', ""))
+                for bad, reason in (
+                    (None, "FileNotFoundError"), ("", "ParseError"),
+                    (valid.replace('skipped="0"', 'skipped="1"'), "stale, skipped or failed test"),
+                    (valid.replace('failures="0"', 'failures="1"'), "stale, skipped or failed test"),
+                    (valid.replace(slot, "wrong"), "stale, skipped or failed test"),
+                    (valid.replace(run, "old"), "stale, skipped or failed test"),
+                ):
+                    with self.subTest(step=step, reason=reason, body=bad):
+                        if bad is None:
+                            xml.unlink()
+                        else:
+                            xml.write_text(bad)
+                        result = subprocess.run(cmd, text=True, capture_output=True)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn(reason, result.stderr)
+                        self.assertEqual(result.stdout, "")
+
+    def test_exact_checkout_and_sanitized_artifact(self):
+        self.assertEqual(self.home["runs-on"], "ubuntu-24.04")
+        self.assertEqual(self.home["timeout-minutes"], 75)
+        self.assertEqual(self.home["steps"][1]["with"],
+                         {"ref": "${{ inputs.ref }}", "fetch-depth": 2, "persist-credentials": False})
+        self.assertEqual(self.home["steps"][2]["run"], "android/tools/verify_dev_home_runner.sh --attest")
+        self.assertEqual(self.home["env"]["HOME_EXPECTED_SHA"], "${{ inputs.ref }}")
+        self.assertEqual(self.home["env"]["WORKFLOW_SHA"], "${{ github.workflow_sha }}")
+        files = "cold.xml restored.xml other.xml run.tsv source.sha256 apk.sha256 audit.txt cleanup.tsv events.txt"
+        self.assertEqual(self.home["steps"][-1]["with"]["path"].splitlines(),
+                         ["${{ runner.temp }}/home-evidence/" + item for item in [*files.split(), "result.txt"]])
+        self.assertIn('del suite.attrib["uuid"]', (ANDROID / "tools/dev_home_tls.py").read_text())
+
+
 class TestB09Evidence(unittest.TestCase):
     def setUp(self):
         tools = ANDROID / "tools"
@@ -322,7 +427,7 @@ class TestB09Evidence(unittest.TestCase):
         self.assertNotIn("b09", workflow[True]["workflow_call"]["inputs"])
         self.assertNotIn("apk-odoo", workflow["jobs"]["android-gate"]["needs"])
         job = workflow["jobs"]["apk-odoo"]
-        self.assertEqual(job["if"], "github.event_name == 'workflow_dispatch' && inputs.b09")
+        self.assertEqual(job["if"], "github.event_name == 'workflow_dispatch' && inputs.b09 && !inputs.home_only")
         self.assertNotIn("continue-on-error", job)
         self.assertEqual(job["steps"][-1]["if"], "always()")
         paths = job["steps"][-1]["with"]["path"]

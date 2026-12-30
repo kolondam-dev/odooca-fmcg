@@ -1,3 +1,9 @@
+## 2026-12-30T23:57:10+07:00 — Sinkronisasi privat runner Home #235
+
+- [F] Retrospektif 29b426608bff2ffc9cde865fc03c27f0ff15224c menambahkan jalur Home API 35 khusus, pengujian instrumentasi dan gateway TLS. Baris tanda tangan agen tidak ada pada commit tersebut. Catatan ini hanya menambah asal-usul perubahan. Merge tetap HOLD.
+- [F] Parent kedua d7c2415c090287e27af98ff24805fb8ff0ede8cd membawa perbaikan cache dan catatan #234. Workflow, HomeFlowTest dan gateway tetap dari parent pertama. Runner memeriksa SHA, kedua parent berurutan, tujuh jalur, mode dan isi. Tes kontrak mencakup opsi campuran serta XML tiap fase.
+- [BU] Run 52630362427 hanya bukti historis. Instrumentasi API 35 pada integrasi ini memerlukan bukti baru dan persetujuan terpisah untuk dispatch manual. Lanjutkan review Lead sebelum publikasi.
+
 ## 2026-12-30T22:51:11+07:00 — Home Android #234, catatan retrospektif Codex
 
 - [F] Pada `fd5fcaad3074b8ed9e8db8ea72439aa4ffbc4bd3` (R3), Codex memisahkan status memuat, gagal dan sukses di Home, membatasi cache menurut pemilik dan sesi, serta menolak snapshot tanpa larik outlet eksplisit.
