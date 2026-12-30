@@ -1,3 +1,10 @@
+## 2026-12-31T00:16:06+07:00 — Sinkronisasi privat Login #236
+
+- [F] Retrospektif cbfa09b358216ae10d5b75edf5b946e94cf816bc menata layar Login native dan menambah LoginVisualTest. Commit itu belum memiliki baris tanda tangan agen. Catatan ini hanya mencatat asal perubahan. Merge tetap HOLD.
+- [F] Parent kedua d7c2415c090287e27af98ff24805fb8ff0ede8cd membawa #234. LoginScreen, autentikasi dan navigasi dipertahankan. Tes memeriksa batas utuh dalam viewport setelah scroll dan menolak kontrol yang hanya tampak sebagian. Reporter memerlukan InitialFlow dan kedua metode LoginVisualTest masing-masing sekali, mencatat API dan SHA checkout serta mempertahankan kegagalan Gradle.
+- [F] XML sintetis berisi InitialFlow saja diterima reporter lama dan ditolak kandidat. Bukti lokal Robolectric dan pengujian reporter dipisahkan dari instrumentasi.
+- [BU] Setelah review Lead dan otorisasi, jalankan emulator UI API 24 dan 35 pada SHA tersinkron, periksa XML tanpa skip dan simpan SHA. TalkBack, IME serta keyboard fisik tetap terpisah.
+
 ## 2026-12-30T22:51:11+07:00 — Home Android #234, catatan retrospektif Codex
 
 - [F] Pada `fd5fcaad3074b8ed9e8db8ea72439aa4ffbc4bd3` (R3), Codex memisahkan status memuat, gagal dan sukses di Home, membatasi cache menurut pemilik dan sesi, serta menolak snapshot tanpa larik outlet eksplisit.

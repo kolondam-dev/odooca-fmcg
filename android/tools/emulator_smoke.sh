@@ -10,7 +10,7 @@ fi
 api=$1
 mkdir -p "$2"
 evidence=$(realpath "$2")
-for name in smoke.tsv login.png display.txt instrumentation.tsv; do
+for name in smoke.tsv login.png display.txt instrumentation.tsv instrumentation-api{24,35}.xml; do
     if [[ -e "$evidence/$name" ]]; then
         echo "Use a fresh evidence directory for each run" >&2
         exit 2
@@ -58,7 +58,17 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 : > "$report"
-record sha "$(git rev-parse HEAD)"
+checkout_sha=$(git rev-parse HEAD)
+record sha "$checkout_sha"
+if [[ "$mode" == ui ]]; then
+    git diff --quiet HEAD --
+    untracked=$(git ls-files --others --exclude-standard -- android)
+    [[ -z "$untracked" ]]
+    if [[ -f "$evidence/runner.tsv" ]]; then
+        grep -Fxq $'sha\t'"$checkout_sha" "$evidence/runner.tsv"
+        grep -Fxq $'api\t'"$api" "$evidence/runner.tsv"
+    fi
+fi
 record api "$api"
 record abi "$abi"
 record image "$image"
@@ -229,8 +239,13 @@ if [[ "$mode" == ui ]]; then
     test_started=$(date +%s%N)
     test_result=0
     (cd android && timeout 12m ./gradlew --no-daemon :app:connectedDebugAndroidTest -Podooca.uiFixture=true) || test_result=$?
+    record gradle_exit "$test_result"
+    [[ "$(git rev-parse HEAD)" == "$checkout_sha" ]]
+    git diff --quiet HEAD --
+    report_result=0
     python3 android/tools/ui_smoke_report.py android/app/build/outputs/androidTest-results/connected/debug \
-        "$evidence/instrumentation.tsv" "$test_started"
-    test "$test_result" -eq 0
+        "$evidence/instrumentation.tsv" "$test_started" "$observed_api" "$checkout_sha" "$test_result" || report_result=$?
+    test "$test_result" -eq 0 || exit "$test_result"
+    test "$report_result" -eq 0 || exit "$report_result"
     record instrumentation PASS
 fi
