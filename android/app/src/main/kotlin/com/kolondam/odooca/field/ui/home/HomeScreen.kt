@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.kolondam.odooca.field.AppContainer
 import com.kolondam.odooca.field.data.db.OutletEntity
 import com.kolondam.odooca.field.data.network.ApiException
+import com.kolondam.odooca.field.data.repo.HomeSnapshot
+import com.kolondam.odooca.field.data.repo.HomeEpoch
+import com.kolondam.odooca.field.data.repo.SessionLease
 import com.kolondam.odooca.field.data.sync.OutboxScheduler
 import com.kolondam.odooca.field.designsystem.BadgeTone
 import com.kolondam.odooca.field.designsystem.OdoocaColors
@@ -38,6 +42,11 @@ import com.kolondam.odooca.field.designsystem.PrimaryButton
 import com.kolondam.odooca.field.designsystem.ScreenHeader
 import com.kolondam.odooca.field.designsystem.StatusBadge
 import com.kolondam.odooca.field.domain.sync.CommandState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,17 +55,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class HomeUiState(val refreshing: Boolean = false, val error: String? = null)
+sealed interface HomeUiState {
+    data object Loading : HomeUiState
+    data class Ready(val snapshot: HomeSnapshot) : HomeUiState
+    data class Failed(val message: String, val cache: HomeSnapshot? = null) : HomeUiState
+}
 
-class HomeViewModel(private val container: AppContainer) : ViewModel() {
-    private val owner = container.session.ownerId.orEmpty()
-
-    val outlets: StateFlow<List<OutletEntity>> = container.snapshots.observeOutlets(owner)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val snapshotInfo: StateFlow<String?> = container.snapshots.observeSnapshot(owner)
-        .map { s -> s?.let { "Data ${it.businessDate.ifBlank { "-" }} • versi ${it.version.take(8)}" } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+class HomeViewModel(private val container: AppContainer, private val epoch: HomeEpoch) : ViewModel() {
+    private val owner = epoch.ownerId
 
     val pending: StateFlow<Int> = container.outbox.observe(owner)
         .map { list ->
@@ -67,62 +73,129 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    private val _ui = MutableStateFlow(HomeUiState())
+    private val _ui = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val ui: StateFlow<HomeUiState> = _ui.asStateFlow()
 
     val ownerId: String get() = owner
 
+    private var running = false
+
     fun refresh() {
-        if (_ui.value.refreshing) return
-        _ui.value = HomeUiState(refreshing = true)
+        if (running) return
+        running = true
+        _ui.value = HomeUiState.Loading
         viewModelScope.launch {
-            _ui.value = try {
-                container.snapshots.refresh(owner)
-                HomeUiState()
-            } catch (e: ApiException) {
-                if (e.status == 401) container.session.logout()
-                HomeUiState(error = if (e.status == null) "Tidak ada koneksi. Menampilkan data tersimpan." else e.message)
-            } catch (e: IllegalStateException) {
-                HomeUiState(error = e.message)
+            var expired: SessionLease? = null
+            try {
+                container.session.withHome(epoch) { user, lease ->
+                    fun serverTime() = System.currentTimeMillis() + container.session.serverClockOffsetMs
+                    _ui.value = try {
+                        val result = container.snapshots.refresh(user)
+                        if (epoch.restored && !container.snapshots.isCurrentDay(user, serverTime())) {
+                            HomeUiState.Failed("Tanggal penugasan berbeda. Silakan masuk ulang.")
+                        } else {
+                            HomeUiState.Ready(result)
+                        }
+                    } catch (e: ApiException) {
+                        when (e.status) {
+                            401 -> {
+                                expired = lease
+                                HomeUiState.Loading
+                            }
+                            null -> HomeUiState.Failed(
+                                "Tidak ada koneksi.", container.snapshots.cached(user, serverTime()),
+                            )
+                            403 -> HomeUiState.Failed("Akses penugasan ditolak.")
+                            422 -> HomeUiState.Failed("Penugasan tidak dapat diproses.")
+                            409 -> HomeUiState.Failed("Data penugasan berubah. Sinkronkan ulang.")
+                            else -> HomeUiState.Failed("Server gagal memuat penugasan (HTTP ${e.status}).")
+                        }
+                    }
+                }
+                expired?.let { container.session.invalidate(it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                container.session.withHome(epoch) { _, _ ->
+                    _ui.value = HomeUiState.Failed("Data penugasan tidak dapat dibaca.")
+                }
+            } finally {
+                running = false
             }
         }
     }
 
     fun logout() {
-        viewModelScope.launch { container.session.logout() }
+        viewModelScope.launch { container.session.logoutHome(epoch) }
     }
 }
 
 @Composable
 fun HomeScreen(container: AppContainer, onOpenCalibration: () -> Unit, onOpenApproval: () -> Unit) {
-    val vm: HomeViewModel = viewModel(factory = viewModelFactory { initializer { HomeViewModel(container) } })
     val identity by container.session.identity.collectAsStateWithLifecycle()
-    val outlets by vm.outlets.collectAsStateWithLifecycle()
-    val info by vm.snapshotInfo.collectAsStateWithLifecycle()
+    val active by container.session.homeEpoch.collectAsStateWithLifecycle()
+    val epoch = active ?: return
+    val user = identity ?: return
+    if (epoch.ownerId != user.id ||
+        epoch.companyId != user.companyId || epoch.businessDate != user.businessDate ||
+        "attendance.approval_only" in user.capabilities
+    ) return
+    key(epoch) {
+        HomeContent(container, epoch, user.name, user.title, onOpenCalibration, onOpenApproval)
+    }
+}
+
+@Composable
+private fun HomeContent(
+    container: AppContainer,
+    epoch: HomeEpoch,
+    name: String,
+    title: String,
+    onOpenCalibration: () -> Unit,
+    onOpenApproval: () -> Unit,
+) {
+    val vm: HomeViewModel = viewModel(
+        key = "home-$epoch",
+        factory = viewModelFactory { initializer { HomeViewModel(container, epoch) } },
+    )
     val pending by vm.pending.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current.applicationContext
 
-    LaunchedEffect(Unit) { vm.refresh() }
+    LaunchedEffect(vm) { vm.refresh() }
+
+    val refreshing = ui is HomeUiState.Loading
+    val failure = ui as? HomeUiState.Failed
+    val ready = ui as? HomeUiState.Ready
+    val snapshot = ready?.snapshot ?: failure?.cache
+    val info = snapshot?.metadata?.let { "Data ${it.businessDate} • versi ${it.version.take(8)}" }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
-            title = identity?.name.orEmpty(),
-            subtitle = listOfNotNull(identity?.title?.takeIf { it.isNotBlank() }, info).joinToString(" • "),
+            title = name,
+            subtitle = listOfNotNull(title.takeIf { it.isNotBlank() }, info).joinToString(" • "),
         )
         Column(
             Modifier.fillMaxWidth().padding(OdoocaSpacing.S4),
             verticalArrangement = Arrangement.spacedBy(OdoocaSpacing.S2),
         ) {
-            ui.error?.let { Text(it, color = OdoocaColors.Bad, style = MaterialTheme.typography.bodyMedium) }
+            failure?.let { error ->
+                Text(error.message, color = OdoocaColors.Bad, style = MaterialTheme.typography.bodyMedium)
+                error.cache?.let {
+                    val format = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ROOT).apply {
+                        timeZone = TimeZone.getTimeZone("Asia/Makassar")
+                    }
+                    Text("Data tersimpan • ${format.format(Date(it.metadata.fetchedAtMs))} WITA")
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(OdoocaSpacing.S2)) {
-                if (ui.refreshing) StatusBadge("Menyinkronkan…", BadgeTone.INFO)
+                if (refreshing) StatusBadge("Menyinkronkan…", BadgeTone.INFO)
                 if (pending > 0) StatusBadge("$pending menunggu kirim", BadgeTone.WARN)
             }
             PrimaryButton(
-                text = if (ui.refreshing) "Menyinkronkan…" else "Sinkronkan data",
+                text = if (refreshing) "Menyinkronkan…" else "Sinkronkan data",
                 onClick = vm::refresh,
-                enabled = !ui.refreshing,
+                enabled = !refreshing,
             )
             TextButton(onClick = onOpenApproval) { Text("Koreksi dan persetujuan absensi") }
             if (pending > 0) {
@@ -136,7 +209,7 @@ fun HomeScreen(container: AppContainer, onOpenCalibration: () -> Unit, onOpenApp
             ),
             verticalArrangement = Arrangement.spacedBy(OdoocaSpacing.S2),
         ) {
-            if (outlets.isEmpty() && !ui.refreshing) {
+            if (ready?.snapshot?.outlets?.isEmpty() == true) {
                 item {
                     Text(
                         "Belum ada outlet pada penugasan hari ini.",
@@ -145,7 +218,7 @@ fun HomeScreen(container: AppContainer, onOpenCalibration: () -> Unit, onOpenApp
                     )
                 }
             }
-            items(outlets, key = { it.id }) { OutletCard(it) }
+            items(snapshot?.outlets.orEmpty(), key = { it.id }) { OutletCard(it) }
         }
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = OdoocaSpacing.S2),

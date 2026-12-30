@@ -1,3 +1,13 @@
+## 2026-12-30T22:51:11+07:00 — Home Android #234, catatan retrospektif Codex
+
+- [F] Pada `fd5fcaad3074b8ed9e8db8ea72439aa4ffbc4bd3` (R3), Codex memisahkan status memuat, gagal dan sukses di Home, membatasi cache menurut pemilik dan sesi, serta menolak snapshot tanpa larik outlet eksplisit.
+- [F] Pada `da2926c7d550bf3b430a92190edf36d00028bf61` (R4), Codex mencocokkan metadata dan semua kolom outlet dengan JSON menurut ID tanpa bergantung pada urutan. Room membuang cache yang tidak konsisten dalam satu transaksi untuk pemilik terkait. ID ganda ditolak sebelum penulisan.
+- [F] Dari tujuh tes baru, enam gagal pada kode R3. Di R4, pengujian lokal tanpa cache build lulus untuk Home 13/13, outbox 6/6 dan domain 72/72. MainActivity di Robolectric API 35 dengan HTTPS lokal menampilkan outlet usang pada R3. R4 menyembunyikannya saat offline, mempertahankan cache valid dan memulihkan outlet setelah sinkronisasi. Tes Room mencakup rollback dan keutuhan data pemilik lain serta kedua outbox.
+- [F] [Review kolondam-dev](https://github.com/kolondam-dev/odooca-fmcg/pull/234#issuecomment-8225047268) memberi PASS teknis terbatas pada R4. CI menjalankan tes data Android (163351961509), lint dan assemble (163352415712). Domain CI memakai cache. Runtime lain tidak dipilih.
+- **Dampak test — CUKUP.** Untuk koreksi dokumentasi, periksa keutuhan byte entri lama dan jalankan planner. Dua berkas catatan sendiri tidak memilih suite. Seluruh PR tetap memilih Android karena enam berkas Android berubah terhadap main.
+- [BU] Tidak ada verifikasi baru pada emulator, perangkat fisik, Keystore asli, force-stop, disk penuh atau B09. Kebijakan penugasan kosong dan carry-over B03 tetap terbuka.
+- **Merge HOLD.** Kedua commit lama tidak memuat penanda tugas agen maupun catatan pendamping. Entri ini mencatat kontribusi secara retrospektif tanpa mengubah kedua commit. Penanda tugas pada commit dokumentasi hanya berlaku untuk commit tersebut. Penerimaan koreksi ini masih menunggu review maintainer pada HEAD baru. Periksa ulang #235 dan #236 terhadap parent yang disetujui.
+
 ## 2026-12-29T07:08:47+07:00 — PWA: tanggal fixture WITA (Codex)
 
 - [F] Basis d8ebcfb. Reproduksi /field/ telepon 29 vs 30 November WITA: Minggu gagal sebelum absen (manifest beda hari) dan umur faktur 31 alih-alih 34 hari. Senin 2/2 lulus.
