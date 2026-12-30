@@ -1,9 +1,11 @@
 package com.kolondam.odooca.field.data.repo
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.kolondam.odooca.field.data.db.OdoocaDatabase
+import com.kolondam.odooca.field.data.db.OutboxEntity
 import com.kolondam.odooca.field.data.network.ApiConfig
 import com.kolondam.odooca.field.data.network.ApiException
 import com.kolondam.odooca.field.data.network.IdentityDto
@@ -20,6 +22,7 @@ import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -120,6 +123,187 @@ class HomeSnapshotTest {
     private fun snapshotJson(field: String) =
         """{"version":"v","updatedAt":"now",
             "scope":{"user_id":"A","company_id":"C","warehouse_id":"W","business_date":"2026-12-30"}$field}"""
+
+    private fun reopen() {
+        db.close()
+        db = open()
+    }
+
+    private val first =
+        """{"id":"1","name":"Zulu","channel":"retail","address":"street","distance":"1 km","time":"5 min","latitude":1,"longitude":2,"radius":50,"image_url":"local"}"""
+    private val second = """{"id":"2","name":"Alpha","latitude":3,"longitude":4,"radius":60}"""
+
+    private fun wire(vararg rows: String) = snapshotJson(""","outlets":[${rows.joinToString(",")}]""")
+
+    private suspend fun seedOutbox(id: String): OutboxEntity {
+        val item = OutboxEntity(
+            id = UUID.randomUUID().toString(), ownerId = id, kind = "TEST", state = "AUTH_REQUIRED",
+            createdAtMs = 100, attempts = 2, nextAttemptAtMs = 500, dependsOnJson = "[]",
+            payload = """{ "id": "$id", "note": "é •" }""", error = "held",
+            receiptReference = "ref-$id", receiptMessage = "stored", filePath = "private/$id",
+            receiptJson = """{"owner":"$id"}""",
+        )
+        db.outbox().insert(item)
+        return item
+    }
+
+    private suspend fun withOwners(test: suspend (IdentityDto) -> Unit) {
+        val b = login("B")
+        val other = repo.refresh(b)
+        val a = login("A")
+        val sentinels = listOf(seedOutbox(a.id), seedOutbox(b.id))
+        test(a)
+        reopen()
+        assertEquals(other.metadata, db.snapshots().read(b.id))
+        assertEquals(other.outlets, db.outlets().read(b.id))
+        assertEquals(other, repo.cached(b, today))
+        for (expected in sentinels) {
+            val rows = db.outbox().all(expected.ownerId)
+            assertEquals(listOf(expected), rows)
+            assertContentEquals(expected.payload.toByteArray(), rows.single().payload.toByteArray())
+        }
+    }
+
+    private suspend fun verifyEvictionAndRecovery(a: IdentityDto) {
+        reopen()
+        assertNull(db.snapshots().read(a.id))
+        assertTrue(db.outlets().read(a.id).isEmpty())
+        snapshotOverride = wire(first, second)
+        val recovered = repo.refresh(a)
+        assertEquals(listOf("2", "1"), recovered.outlets.map { it.id })
+        reopen()
+        assertEquals(recovered, repo.cached(a, today))
+    }
+
+    @Test
+    fun staleMissingExtraAndOrphanRowsCannotBecomeAssignments() = runBlocking {
+        withOwners { a ->
+            for (case in listOf("empty", "missing", "extra", "orphan", "wrongId")) {
+                snapshotOverride = wire(first)
+                val valid = repo.refresh(a)
+                val row = valid.outlets.single()
+                when (case) {
+                    "empty" -> db.snapshots().upsert(valid.metadata.copy(rawJson = wire()))
+                    "missing" -> db.outlets().deleteFor(a.id)
+                    "extra" -> db.outlets().insertAll(listOf(row.copy(id = "3")))
+                    "orphan" -> db.snapshots().deleteFor(a.id)
+                    "wrongId" -> {
+                        db.outlets().deleteFor(a.id)
+                        db.outlets().insertAll(listOf(row.copy(id = "3")))
+                    }
+                }
+                reopen()
+                assertNull(repo.cached(a, today), case)
+                verifyEvictionAndRecovery(a)
+            }
+        }
+    }
+
+    @Test
+    fun everyProjectedFieldMustMatchForTheSameId() = runBlocking {
+        withOwners { a ->
+            snapshotOverride = wire(first)
+            val row = repo.refresh(a).outlets.single()
+            for (changed in listOf(
+                row.copy(name = "other"), row.copy(channel = ""), row.copy(address = ""),
+                row.copy(distance = ""), row.copy(time = ""), row.copy(latitude = 8.0),
+                row.copy(longitude = 9.0), row.copy(radius = 51.0), row.copy(imageUrl = null),
+            )) {
+                snapshotOverride = wire(first)
+                assertEquals(row, repo.refresh(a).outlets.single())
+                db.outlets().insertAll(listOf(changed))
+                reopen()
+                assertEquals(changed, db.outlets().read(a.id).single())
+                assertNull(repo.cached(a, today))
+                verifyEvictionAndRecovery(a)
+            }
+        }
+    }
+
+    @Test
+    fun metadataAndScopeMustMatchIndependently() = runBlocking {
+        withOwners { a ->
+            snapshotOverride = wire(first, second)
+            val m = repo.refresh(a).metadata
+            for (bad in listOf(
+                m.copy(version = "old"), m.copy(updatedAt = "yesterday"), m.copy(businessDate = "2026-12-29"),
+                m.copy(rawJson = m.rawJson.replace("\"A\"", "\"B\"")),
+                m.copy(rawJson = m.rawJson.replace("\"C\"", "\"D\"")),
+                m.copy(rawJson = m.rawJson.replace(day, "2026-12-29")),
+            )) {
+                assertNotEquals(m, bad)
+                db.snapshots().upsert(bad)
+                reopen()
+                assertEquals(bad, db.snapshots().read(a.id))
+                assertNull(repo.cached(a, today))
+                verifyEvictionAndRecovery(a)
+            }
+        }
+    }
+
+    @Test
+    fun duplicateRawIdsCannotHideBehindCollapsedRows() = runBlocking {
+        withOwners { a ->
+            for (duplicate in listOf(first, first.replace("Zulu", "changed"))) {
+                snapshotOverride = wire(first)
+                val m = repo.refresh(a).metadata
+                db.snapshots().upsert(m.copy(rawJson = wire(duplicate, first)))
+                reopen()
+                assertNull(repo.cached(a, today))
+                verifyEvictionAndRecovery(a)
+            }
+        }
+    }
+
+    @Test
+    fun duplicateRefreshRevokesInsteadOfReplacing() = runBlocking {
+        withOwners { a ->
+            for (duplicate in listOf(first, first.replace("Zulu", "changed"))) {
+                snapshotOverride = wire(second)
+                repo.refresh(a)
+                snapshotOverride = wire(first, duplicate)
+                assertFailsWith<IllegalArgumentException> { repo.refresh(a) }
+                verifyEvictionAndRecovery(a)
+            }
+        }
+    }
+
+    @Test
+    fun sortedProjectionAndLocalFetchTimeSurviveReopen() = runBlocking {
+        withOwners { a ->
+            for (raw in listOf(wire(first, second), wire(second, first), wire())) {
+                snapshotOverride = raw
+                val result = repo.refresh(a)
+                assertEquals(if (raw == wire()) emptyList() else listOf("2", "1"), result.outlets.map { it.id })
+                val local = result.metadata.copy(fetchedAtMs = today - 123)
+                db.snapshots().upsert(local)
+                reopen()
+                assertEquals(HomeSnapshot(local, result.outlets), repo.cached(a, today))
+            }
+        }
+    }
+
+    @Test
+    fun failedMetadataDeleteRollsBackOutletEviction() = runBlocking {
+        withOwners { a ->
+            snapshotOverride = wire(first, second)
+            val valid = repo.refresh(a)
+            val bad = valid.metadata.copy(version = "different")
+            db.snapshots().upsert(bad)
+            reopen()
+            db.openHelper.writableDatabase.execSQL(
+                """CREATE TEMP TRIGGER stop_delete BEFORE DELETE ON snapshot
+                   WHEN OLD.ownerId = 'A' BEGIN SELECT RAISE(ABORT, 'stop eviction'); END""",
+            )
+            val failure = assertFailsWith<SQLiteException> { repo.cached(a, today) }
+            assertTrue(failure.message.orEmpty().contains("stop eviction"))
+            reopen()
+            assertEquals(bad, db.snapshots().read(a.id))
+            assertEquals(valid.outlets, db.outlets().read(a.id))
+            assertNull(repo.cached(a, today))
+            verifyEvictionAndRecovery(a)
+        }
+    }
 
     private val invalidSnapshots = listOf(
         snapshotJson(""),

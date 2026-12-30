@@ -6,6 +6,7 @@ import json
 import re
 import runpy
 import subprocess
+import sys
 import unittest
 import zipfile
 from pathlib import Path
@@ -321,7 +322,8 @@ class TestHomeOnly(unittest.TestCase):
         sha = "ab" * 20
         valid = dict(MIXED="false", B09_API="35", DATABASE="", ORIGIN="", CA="", HOME_EXPECTED_SHA=sha,
                      WORKFLOW_SHA=sha, GITHUB_SHA=sha, GITHUB_ENV="/dev/null", RUNNER_TEMP="/tmp")
-        invalid = [dict(MIXED="true"), dict(B09_API="24"), dict(DATABASE="x"), dict(ORIGIN="x"), dict(CA="x"),
+        invalid = [dict(MIXED="true", B09_API="35-recovery"), dict(B09_API="35-recovery"),
+                   dict(MIXED="true"), dict(B09_API="24"), dict(DATABASE="x"), dict(ORIGIN="x"), dict(CA="x"),
                    dict(HOME_EXPECTED_SHA="main"), dict(WORKFLOW_SHA="c" * 40), dict(GITHUB_SHA="d" * 40)]
         for bad in (sha.upper(), sha[:-1], "g" * 40):
             invalid.append(dict(HOME_EXPECTED_SHA=bad, GITHUB_SHA=bad, WORKFLOW_SHA=bad))
@@ -329,6 +331,49 @@ class TestHomeOnly(unittest.TestCase):
             with self.subTest(change=change):
                 result = subprocess.run(["bash", "-c", gate["run"]], env=valid | change)
                 self.assertEqual(result.returncode == 0, not change)
+
+    def test_home_evidence_requires_complete_matching_phase(self):
+        tool = ANDROID / "tools/dev_home_tls.py"
+        run = "a22a5b03-f435-4b9d-8b3a-d7cc94547d90"
+        cls = "com.kolondam.odooca.field.HomeFlowTest"
+        method = "assignedOutletAfterLogin"
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "raw").write_text("".join(
+                f"INSTRUMENTATION_STATUS: class={cls}\nINSTRUMENTATION_STATUS: test={method}\n"
+                f"INSTRUMENTATION_STATUS_CODE: {code}\n" for code in (1, 0)
+            ) + "INSTRUMENTATION_CODE: -1\n")
+            xml = root / "junit.xml"
+            events = ""
+            for step, slot, sequence in (
+                ("cold", "first", "bootstrap fault-cold live snapshot offline"),
+                ("restored", "replay", "fault-offline expired fault-expired"),
+                ("other", "first", "second bootstrap fault-second finish snapshot"),
+            ):
+                events += sequence.replace(" ", "\n") + "\n"
+                (root / "events").write_text(events)
+                cmd = [sys.executable, str(tool), "verify", tmp, run, slot, step]
+                valid = (f'<testsuite uuid="{run}" phase="{slot}" tests="1" failures="0" skipped="0">'
+                         f'<testcase classname="{cls}" name="{method}" /></testsuite>')
+                xml.write_text(valid)
+                result = subprocess.run(cmd, text=True, capture_output=True, check=True)
+                self.assertEqual(result.stdout.strip(), valid.replace(f' uuid="{run}"', ""))
+                for bad, reason in (
+                    (None, "FileNotFoundError"), ("", "ParseError"),
+                    (valid.replace('skipped="0"', 'skipped="1"'), "stale, skipped or failed test"),
+                    (valid.replace('failures="0"', 'failures="1"'), "stale, skipped or failed test"),
+                    (valid.replace(slot, "wrong"), "stale, skipped or failed test"),
+                    (valid.replace(run, "old"), "stale, skipped or failed test"),
+                ):
+                    with self.subTest(step=step, reason=reason, body=bad):
+                        if bad is None:
+                            xml.unlink()
+                        else:
+                            xml.write_text(bad)
+                        result = subprocess.run(cmd, text=True, capture_output=True)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn(reason, result.stderr)
+                        self.assertEqual(result.stdout, "")
 
     def test_exact_checkout_and_sanitized_artifact(self):
         self.assertEqual(self.home["runs-on"], "ubuntu-24.04")

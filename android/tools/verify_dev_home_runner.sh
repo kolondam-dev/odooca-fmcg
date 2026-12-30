@@ -1,31 +1,48 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
-parent=fd5fcaad3074b8ed9e8db8ea72439aa4ffbc4bd3
-files=(.github/workflows/android.yml tests/test_android_ci.py
-    android/tools/{dev_home_tls.py,verify_dev_home_runner.sh}
+runner_parent=29b426608bff2ffc9cde865fc03c27f0ff15224c
+base=d7c2415c090287e27af98ff24805fb8ff0ede8cd
+runner=android/tools/verify_dev_home_runner.sh
+inherited=(.github/workflows/android.yml android/tools/dev_home_tls.py
     android/app/src/androidTest/kotlin/com/kolondam/odooca/field/HomeFlowTest.kt)
+edited=(tests/test_android_ci.py docs/HANDOFF.md agent-log/codex.log)
+files=("${inherited[@]}" "$runner" "${edited[@]}")
+# Bind the four reviewed edits, normalizing only the digest field itself.
+reviewed=a9b4e5b62bdec9b6d0c794d00f6199caec4747601678ec90fc8dbf8b9841d669
 
 attest() (
     cd "$(git rev-parse --show-toplevel)"
-    local sha paths status file mode
+    local sha paths status file mode blob digest tree
     sha=$(git rev-parse HEAD)
     [[ "${HOME_EXPECTED_SHA:?}" =~ ^[a-f0-9]{40}$ ]]
     [[ "$HOME_EXPECTED_SHA" == "$sha" && "${WORKFLOW_SHA:?}" == "$sha" && "${GITHUB_SHA:?}" == "$sha" ]]
-    [[ "$(git show -s --format=%P HEAD)" == "$parent" ]]
+    [[ "$(git show -s --format=%P HEAD)" == "$runner_parent $base" ]]
     status=$(git status --porcelain --untracked-files=all)
     [[ -z "$status" ]]
-    paths=$(git diff --name-only --no-renames "$parent" HEAD)
+    paths=$(git diff --name-only --no-renames "$base" HEAD)
     [[ "$paths" == "$(printf '%s\n' "${files[@]}" | LC_ALL=C sort)" ]]
+    git diff --quiet "$runner_parent" HEAD -- "${inherited[@]}"
     for file in "${files[@]}"; do
+        [[ -f "$file" && ! -L "$file" && "$(realpath "$file")" == "$PWD/$file" ]]
         mode=100644
-        if [[ "$file" == android/tools/verify_dev_home_runner.sh ]]; then
+        if [[ "$file" == "$runner" ]]; then
             mode=100755
             [[ -x "$file" ]]
+        else
+            [[ ! -x "$file" ]]
         fi
         [[ "$(git ls-tree HEAD -- "$file")" == "$mode blob "* ]]
-        [[ "$(git hash-object --no-filters "$file")" == "$(git rev-parse "HEAD:$file")" ]]
+        blob=$(git hash-object --no-filters "$file")
+        [[ "$blob" == "$(git rev-parse "HEAD:$file")" ]]
     done
+    digest=$({
+        sed -E 's/^reviewed=[a-f0-9]{64}$/reviewed=/' "$runner" | sha256sum
+        sha256sum "${edited[@]}"
+    } | sha256sum)
+    [[ "$digest" == "$reviewed  -" ]]
+    tree=$(git rev-parse HEAD^{tree})
+    printf 'sha=%s parent1=%s parent2=%s tree=%s\n' "$sha" "$runner_parent" "$base" "$tree"
 )
 
 attest
@@ -97,7 +114,8 @@ trap 'exit 143' TERM
 printf 'sha=%s\ntarget_api=%s\ntarget_abi=x86_64\nfixture=home02\n' \
     "$head" "$api" > "$metadata"
 phase=preflight
-printf 'parent=%s\nworkflow_sha=%s\n' "$parent" "$WORKFLOW_SHA" >> "$metadata"
+printf 'parent1=%s\nparent2=%s\ntree=%s\nworkflow_sha=%s\n' \
+    "$runner_parent" "$base" "$(git rev-parse HEAD^{tree})" "$WORKFLOW_SHA" >> "$metadata"
 sha256sum "${files[@]}" > "$evidence/source.sha256"
 [[ $(grep -Fc 'python3 android/tools/dev02a_tls.py ' "$helper") == 1 ]]
 sed 's|python3 android/tools/dev02a_tls.py |python3 android/tools/dev_home_tls.py |' "$helper" > "$scratch/backend.sh"

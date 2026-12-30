@@ -52,15 +52,32 @@ class SnapshotRepository(private val api: OdoocaApi, private val db: OdoocaDatab
 
     suspend fun cached(user: IdentityDto, serverTimeMs: Long = System.currentTimeMillis()): HomeSnapshot? = db.withTransaction {
         if (!isCurrentDay(user, serverTimeMs)) return@withTransaction null
-        val data = read(user.id) ?: return@withTransaction null
-        val snapshot = try {
-            ApiJson.decodeFromJsonElement(SnapshotDto.serializer(), checkedJson(data.metadata.rawJson))
-        } catch (_: IllegalArgumentException) {
-            // Return normally so the current transaction commits removal of malformed legacy data.
-            deleteCache(user.id)
+        val data = read(user.id)
+        if (data == null) {
+            // A row without snapshot metadata cannot belong to a verified projection.
+            db.outlets().deleteFor(user.id)
             return@withTransaction null
         }
-        data.takeIf { snapshot.belongsTo(user) }
+        val metadata = data.metadata
+        val valid = try {
+            val dto = ApiJson.decodeFromJsonElement(SnapshotDto.serializer(), checkedJson(metadata.rawJson))
+            metadata.ownerId == user.id && dto.belongsTo(user) &&
+                metadata.businessDate == dto.scope?.businessDate &&
+                metadata.version == dto.version && metadata.updatedAt == dto.updatedAt &&
+                dto.matchesProjection(user.id, data.outlets)
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+        // Return normally so eviction commits in the same transaction as the read.
+        if (!valid) deleteCache(user.id)
+        data.takeIf { valid }
+    }
+
+    private fun SnapshotDto.matchesProjection(owner: String, rows: List<OutletEntity>): Boolean {
+        if (outlets.size != rows.size) return false
+        // Room sorts by name. Consume each primary key once, independent of wire order.
+        val remaining = rows.associateByTo(HashMap()) { it.id }
+        return outlets.all { remaining.remove(it.id) == it.toEntity(owner) }
     }
 
     private suspend fun deleteCache(owner: String) {
@@ -77,7 +94,11 @@ class SnapshotRepository(private val api: OdoocaApi, private val db: OdoocaDatab
     suspend fun refresh(user: IdentityDto): HomeSnapshot {
         val ownerId = user.id
         val (raw, dto) = try {
-            api.snapshot().also { checkedJson(it.first) }
+            api.snapshot().also { (json, snapshot) ->
+                checkedJson(json)
+                val ids = HashSet<String>()
+                require(snapshot.outlets.all { ids.add(it.id) }) { "Duplicate outlet ID" }
+            }
         } catch (e: ApiException) {
             if (e.status == 403 || e.status == 422 || e.status == 409) revoke(ownerId)
             throw e

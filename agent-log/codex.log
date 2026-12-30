@@ -993,3 +993,16 @@
 [2026-12-29T07:08:47+07:00] [INFO] PWA: selaraskan hari fixture WITA
 - Basis d8ebcfb. Reproduksi geofence dan piutang di /field/; tes kontrak Minggu dan Senin 2/2 lulus. CI PR dan review independen menunggu.
 - Task managed by codex agent at 2026-12-29T07:08:47+07:00
+
+[2026-12-30T22:51:11+07:00] [INFO] Retrospektif #234 — Home Android R3 dan R4
+- [F] Codex menyiapkan fd5fcaad3074b8ed9e8db8ea72439aa4ffbc4bd3 untuk isolasi sesi dan cache Home serta penolakan snapshot yang tidak lengkap.
+- [F] Pada da2926c7d550bf3b430a92190edf36d00028bf61 Codex memvalidasi metadata dan seluruh baris outlet, menolak ID ganda sebelum penulisan Room dan menambah tujuh tes.
+- [F] R4 lokal tanpa cache build lulus 13 tes Home, 6 outbox, 72 domain dan 1 alur MainActivity di Robolectric. CI menjalankan data, lint dan assemble Android. Domain CI berasal dari cache. Runtime lain tidak dipilih.
+- [F] kolondam-dev memberi PASS teknis terbatas (komentar 8225047268). Dua commit lama tidak memuat penanda agen. Catatan ini dibuat sekarang tanpa mengubah riwayat. Penerimaan koreksi tata kelola masih menunggu review. Merge HOLD.
+- [BU] Tidak ada bukti baru perangkat fisik, emulator atau B09. Kebijakan penugasan kosong dan carry-over B03 tetap terbuka.
+- Task managed by codex agent at 2026-12-30T22:51:11+07:00
+
+[2026-12-30T23:57:10+07:00] [INFO] Sinkronisasi privat #235 dengan #234
+- Retrospektif 29b426608bff2ffc9cde865fc03c27f0ff15224c menambahkan runner Home API 35 tanpa baris tanda tangan agen. Run 52630362427 hanya bukti historis.
+- Gabungkan d7c2415c090287e27af98ff24805fb8ff0ede8cd sebagai parent kedua, ikat SHA, urutan parent, isi dan mode, uji XML dan opsi campuran. Validasi kandidat terpisah. Celah historis belum ditutup, merge HOLD.
+- Task managed by codex agent at 2026-12-30T23:57:10+07:00
