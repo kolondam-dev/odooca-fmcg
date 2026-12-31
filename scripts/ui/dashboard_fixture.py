@@ -204,7 +204,7 @@ for index, outcome in enumerate(['partial', 'delivered']):
         payload['supersedes_uuid'] = first_uuid
     else:
         payload['do_reason'] = 'TOKO TUTUP'
-    env['id.mobile.command'].create({'client_uuid': first_uuid if not index else str(uuid.uuid4()),  # noqa: F821
+    env['id.mobile.command']._create_log_record({'client_uuid': first_uuid if not index else str(uuid.uuid4()),  # noqa: F821
         'command_type': 'delivery.pod.submit', 'fingerprint': 'qa-source-fixture', 'user_id': admin.id,
         'company_id': company.id, 'payload_json': json.dumps({'payload': payload}),
         'occurred_at': at, 'status': 'accepted'})
