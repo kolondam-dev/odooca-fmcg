@@ -270,25 +270,29 @@ class TestMobileRead(MobileFixture, TransactionCase):
         }])
         self.assertTrue(first_task["version"].startswith("odoo-delivery-v1:"))
         uuid = "11111111-1111-4111-8111-111111111111"
-        pod = self.env["id.mobile.command"].sudo().create({
-            "client_uuid": uuid,
-            "fingerprint": uuid,
-            "command_type": "delivery.pod.submit",
-            "user_id": self.mobile.id,
-            "company_id": self.company.id,
-            "status": "accepted",
-            "payload_json": json.dumps({
-                "source": {**first_task, "site": {**first_task["site"], "demo_unrestricted": True}},
-            }),
+
+        def read_historical_pod(source):
+            # Each historical variant is an independent fixture, never a rewrite of a settled POD.
+            with self.env.cr.savepoint() as point:
+                pod = self.env["id.mobile.command"]._create_log_record({
+                    "client_uuid": uuid, "fingerprint": uuid, "command_type": "delivery.pod.submit",
+                    "user_id": self.mobile.id, "company_id": self.company.id, "status": "accepted",
+                    "payload_json": json.dumps({"source": source}),
+                })
+                # PostgreSQL audit timestamps use the database clock, independent of freezegun.
+                pod.flush_recordset()
+                self.env.cr.execute(
+                    "UPDATE id_mobile_command SET create_date = %s WHERE id = %s",
+                    (MOBILE_TEST_UTC, pod.id),
+                )
+                pod.invalidate_recordset(["create_date"])
+                result = self.service()._snapshot_payload()
+                point.rollback()
+                return result
+
+        after_pod = read_historical_pod({
+            **first_task, "site": {**first_task["site"], "demo_unrestricted": True},
         })
-        # PostgreSQL audit timestamps use the database clock, independent of freezegun.
-        pod.flush_recordset()
-        self.env.cr.execute(
-            "UPDATE id_mobile_command SET create_date = %s WHERE id = %s",
-            (MOBILE_TEST_UTC, pod.id),
-        )
-        pod.invalidate_recordset(["create_date"])
-        after_pod = self.service()._snapshot_payload()
         self.assertEqual(after_pod["accepted_delivery_pods"], {first.name: uuid})
         self.assertEqual(after_pod["version"], snapshot["version"])
         self.assertEqual(after_pod["deliveries"], snapshot["deliveries"])
@@ -296,8 +300,7 @@ class TestMobileRead(MobileFixture, TransactionCase):
             {"version": "stale"}, {"outlet_id": str(outlet2.id)},
             {"site": {**first_task["site"], "latitude": 0, "demo_unrestricted": True}},
         ):
-            pod.payload_json = json.dumps({"source": {**first_task, **changed}})
-            self.assertEqual(self.service()._snapshot_payload()["accepted_delivery_pods"], {})
+            self.assertEqual(read_historical_pod({**first_task, **changed})["accepted_delivery_pods"], {})
         serialized = json.dumps(snapshot["deliveries"])
         for excluded in (
             "DO-OTHER-WAREHOUSE", "DO-OTHER-DRIVER", "DO-OTHER-OUTLET",

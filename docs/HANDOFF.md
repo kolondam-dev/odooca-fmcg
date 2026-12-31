@@ -1,8 +1,33 @@
+## 2026-12-31 — Codex WMS #227 — SESUAIKAN
+
+- [F] Pada database baru, setval(0, true) gagal sebelum benturan primary key. Fixture sekarang memakai setval(id, false) untuk mengulang ID pertama. Sepuluh kasus handover berjalan di Odoo 19 dengan id_approval pada e9ac608. Suite gabungan pertama juga perlu id_dashboard_sales untuk pengujian PJP.
+- [BU] Ulang suite mobile dan WMS dengan dependensi tersebut. Tidak ada perubahan runtime pada perbaikan fixture ini.
+
+## 2026-12-31 — Codex WMS #227 — TAMBAH
+
+- [F] Lanjutan lokal 01a69f7b di atas ba893e66 + c8ca14aa. Dispatcher menyimpan baris native dari DO yang sudah lolos satu resolver. ORM publik menolak pembuatan POD, perubahan, penghapusan dan perpindahan tipe termasuk Admin. Pencarian penerimaan dibatasi hari WITA awal inklusif dan akhir eksklusif.
+- [BU] Verifikasi pada Odoo 19 dengan id_approval, termasuk replay persis setelah validasi, rollback sesudah insert, batas hari dan bukti historis tanpa backfill. Review independen sebelum publikasi. Retur terpisah belum membuktikan seluruh serah terima selesai. Cetak ulang belum membuktikan penerbitan saat validasi. Backlog visual dan TMS tetap terpisah di dashboard/WAREHOUSE_DEPTH.md.
+
+## 2026-12-30 — Codex WMS #227 — TAMBAH
+
+- [F] Basis ba893e66 dan c8ca14aa. Baris manifest dari Odoo saat submit disimpan terpisah dari payload. Uji assigned 10, klaim 8, POD 6, done 8, retur 2. Klaim berbeda atau bukti lama tanpa baris server memerlukan catatan. Snapshot saat submit tidak membuktikan waktu muat fisik.
+- [BU] CI dan review ulang wajib. Lanjutkan retur terpisah dan penerbitan saat validasi sesuai [backlog WMS dan TMS](dashboard/WAREHOUSE_DEPTH.md). Visual gudang dan TMS hanya backlog. Tanpa deploy atau mutasi live.
+
 ## 2026-12-29T07:08:47+07:00 — PWA: tanggal fixture WITA (Codex)
 
 - [F] Basis d8ebcfb. Reproduksi /field/ telepon 29 vs 30 November WITA: Minggu gagal sebelum absen (manifest beda hari) dan umur faktur 31 alih-alih 34 hari. Senin 2/2 lulus.
 - TAMBAH dua regresi kontrak. Fixture menyelaraskan tanggal manifest, kredit dan faktur dengan scope sebelum override. Tanpa perubahan runtime, selector, Android atau API.
 - [BU] Verifikasi browser lengkap dan review independen pada SHA PR. #217 tetap terpisah. Tidak ada deploy.
+
+## 2026-12-29 — Codex #227 — TAMBAH — fix(wms): rekonsiliasi manifest awal dengan pengiriman aktual
+
+- [F] Manifest 10, POD 6, kirim 8, retur 2 wajib catatan. Uji pergantian driver tanpa audit. Manifest tanpa detail ditolak.
+- [BU] CI exact HEAD dan review independen masih diperlukan.
+
+## 2026-12-29 — Codex WMS #216 — TAMBAH
+
+- [F] Integrasi lokal d8ebcfbc + b4590eba. Tes id_mobile_api memakai manifest driver, foto, process_command, baca balik accepted, wizard retur dan button_validate. Replay UUID sama, payload berbeda, manajer perusahaan lain dan saldo stok diuji di level model.
+- [BU] Jalankan suite Odoo 19 /id_mobile_api di CI dan review independen sebelum menerima. Belum menguji HTTP/perangkat, lot dan penolakan penuh. Jam create_date fixture diselaraskan ke waktu beku. Tanpa perubahan seed/deploy.
 
 ## 2026-12-25T09:33:14+07:00 — Supervisi Dependabot #221–223 (Codex)
 
@@ -42,6 +67,13 @@
 
 - [F] Tes dua transaksi (tanpa perubahan kode produksi): validasi accounting vs rekonsiliasi native (penunggu diblokir, saldo dibaca ulang 600 < klaim 1000, ditolak, nol pembayaran, state tetap `cashier_validated`); verifikasi transfer vs tolak pada penerimaan yang sama, kedua urutan. Sisa K38: validasi vs pembatalan SJP. `collection_v2` tetap OFF.
 
+
+## Serah terima retur driver ke SPV gudang (codex)
+
+- Odoo mencatat konfirmasi pada retur native yang sudah divalidasi, dengan POD partial/rejected yang cocok. Ringkasan per baris membandingkan unit yang seharusnya kembali dan unit diterima. Selisih perlu catatan SPV. Konfirmasi menyimpan penerima, waktu, dan tautan POD tanpa mutasi stok baru.
+- Slice awal memakai hak akses Warehouse Manager dan satu konfirmasi per POD. Jumlah tiap lot dan kondisi stok tetap mengikuti penerimaan native Odoo.
+- Dampak tes TAMBAH. Regresi mencakup mutasi stok native, akses SPV, replay konfirmasi, dan catatan selisih. Runtime Odoo menunggu CI.
+- Berikutnya slotting dan putaway. Blueprint FEFO mensyaratkan master rak/bin, kapasitas, dan aturan penempatan yang terverifikasi sebelum aktivasi.
 ## 2026-11-29 — [BU] BE-20e 3/n PR #219: perbaikan HOLD (claude-dev)
 
 - [F] Regresi dipulihkan: penerimaan tunai boleh jurnal kas ATAU bank (perilaku #214), transfer wajib bank; tes regresi menambah kasus tunai ke jurnal bank.

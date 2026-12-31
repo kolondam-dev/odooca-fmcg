@@ -92,6 +92,7 @@ class MobileCommand(models.Model):
     )
     company_id = fields.Many2one("res.company", string="Company", required=True, index=True, ondelete="restrict")
     occurred_at = fields.Datetime(string="Occurred At")
+    dispatch_manifest_lines = fields.Json(readonly=True, copy=False)
     payload_json = fields.Text(string="Payload JSON", required=True)
     status = fields.Selection([
         ("accepted", "Accepted"),
@@ -190,12 +191,15 @@ class MobileCommand(models.Model):
         try:
             with self.env.cr.savepoint():
                 created_so_ids = []
+                dispatch_lines = []
                 if cmd_type == "sales.order.submit":
                     created_so_ids, status, message, reference = self._handle_sales_order_submit(payload, client_uuid)
                 elif cmd_type in ("sales.visit.check_in", "sales.visit.check_out"):
                     status, message, reference = self._handle_visit(cmd_type, payload, client_uuid)
                 elif cmd_type in ("delivery.pod.submit", "delivery.trip.close", "delivery.proof.submit"):
-                    status, message, reference = self._handle_delivery(cmd_type, payload, client_uuid)
+                    status, message, reference = self._handle_delivery(
+                        cmd_type, payload, client_uuid, dispatch_lines,
+                    )
                 else:
                     extension = self._handle_extension(cmd_type, payload, client_uuid)
                     if extension is None:
@@ -213,6 +217,7 @@ class MobileCommand(models.Model):
                     "status": status,
                     "reference": reference,
                     "message": message,
+                    "dispatch_manifest_lines": dispatch_lines or False,
                     "sale_order_ids": [(6, 0, created_so_ids)] if created_so_ids else False,
                 })
 
@@ -270,9 +275,37 @@ class MobileCommand(models.Model):
         name = getattr(diag, "constraint_name", None)
         return bool(name) and name in self._command_uuid_constraint_names()
 
+    _pod_types = ("delivery.pod.submit", "delivery.proof.submit")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        # Public ORM creation must never mint POD evidence, even through defaults or copies.
+        if "default_dispatch_manifest_lines" in self.env.context or any(
+            not vals.get("command_type") or vals["command_type"] in self._pod_types
+            or "dispatch_manifest_lines" in vals for vals in vals_list
+        ):
+            raise AccessError(_("Submit delivery evidence through the mobile command dispatcher."))
+        return super().create([dict(vals, dispatch_manifest_lines=False) for vals in vals_list])
+
+    def write(self, vals):
+        if (
+            "dispatch_manifest_lines" in vals or vals.get("command_type") in self._pod_types
+            or any(row.command_type in self._pod_types for row in self)
+        ):
+            raise AccessError(_("Delivery receipts cannot be modified."))
+        return super().write(vals)
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_delivery_receipts(self):
+        if any(row.command_type in self._pod_types for row in self):
+            raise AccessError(_("Delivery receipts cannot be deleted."))
+
     def _create_log_record(self, vals):
         """Satu-satunya titik pembuatan log command (accepted maupun rejected)."""
-        return self.sudo().create(vals)
+        # Private server path only. Never source the snapshot from context defaults.
+        return super(MobileCommand, self.sudo()).create({
+            "dispatch_manifest_lines": False, **vals,
+        })
 
     def _record_rejection(self, user, company, client_uuid, cmd_type, fingerprint, command_data, rejection):
         try:
@@ -675,7 +708,7 @@ class MobileCommand(models.Model):
         else:
             raise UserError(_("Unsupported visit command: %s") % cmd_type)
 
-    def _handle_delivery(self, cmd_type, payload, client_uuid):
+    def _handle_delivery(self, cmd_type, payload, client_uuid, dispatch_lines):
         user, company = self._actor()
         Workday = self.env["id.mobile.workday"]
         assignment, day = Workday._current_assignment()
@@ -714,8 +747,8 @@ class MobileCommand(models.Model):
             # This prevents a valid-looking DO from another warehouse, driver,
             # outlet assignment or WITA business day from being submitted.
             picking = Workday._delivery_manifest_pickings(
-                assignment, day, trip_id=trip_id,
-            ).filtered(lambda row: row.name == do_id)[:1]
+                assignment, day, trip_id=trip_id, do_name=do_id,
+            )[:1]
             if not picking:
                 raise UserError(
                     _("DO %s dengan trip %s tidak ditemukan dalam manifest operasional.") % (do_id, trip_id)
@@ -750,6 +783,10 @@ class MobileCommand(models.Model):
                 }
                 if package_hash not in valid_hashes:
                     raise UserError(_("Hash paket bukti foto POD tidak cocok dengan media tersimpan."))
+
+            if cmd_type == "delivery.pod.submit" and payload.get("outcome") in ("partial", "rejected"):
+                # Preserve the native snapshot independently of client data and replay fingerprints.
+                dispatch_lines.extend(Workday._delivery_manifest_lines(picking))
 
             ref = f"POD-{client_uuid[:8]}"
             return "accepted", f"Bukti serah terima pengiriman trip {trip_id} DO {do_id} berhasil disimpan.", ref

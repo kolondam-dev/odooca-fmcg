@@ -993,3 +993,31 @@
 [2026-12-29T07:08:47+07:00] [INFO] PWA: selaraskan hari fixture WITA
 - Basis d8ebcfb. Reproduksi geofence dan piutang di /field/; tes kontrak Minggu dan Senin 2/2 lulus. CI PR dan review independen menunggu.
 - Task managed by codex agent at 2026-12-29T07:08:47+07:00
+
+[2026-11-29T07:01:35+07:00] [INFO] Serah terima retur driver ke SPV gudang
+- Tambah konfirmasi pada retur native dan rekonsiliasi POD tanpa mutasi stok ulang.
+- Tambah regresi Odoo. Slice berikutnya slotting dan putaway setelah master lokasi diverifikasi.
+- Task managed by codex agent at 2026-11-29T07:01:35+07:00
+
+[2026-12-29T07:07:42+07:00] [INFO] WMS #216 integrasi terisolasi
+- Pertahankan riwayat kedua sisi, tambah tes manifest, bukti, POD, wizard retur, perusahaan dan replay.
+- Runtime Odoo dan review independen belum terverifikasi.
+- Task managed by codex agent at 2026-12-29T07:07:42+07:00
+
+[2026-12-29T07:11:17+07:00] [INFO] fix(wms): rekonsiliasi manifest awal dengan pengiriman aktual
+- Manifest 10, POD 6, kirim 8, retur 2 wajib catatan. Uji pergantian driver tanpa audit. Manifest tanpa detail ditolak.
+- Task managed by codex agent at 2026-12-29T07:11:17+07:00
+
+[2026-12-30T21:33:37+07:00] [INFO] WMS #227 bukti manifest Odoo dan backlog
+- TAMBAH uji klaim 8 saat assigned 10, POD 6, done 8 dan retur 2. Simpan baris native saat submit.
+- Kontrol split dan penerbitan, visual dan TMS dicatat di WAREHOUSE_DEPTH. Tanpa implementasi peta atau deploy.
+- Task managed by codex agent at 2026-12-30T21:33:37+07:00
+
+[2026-12-31T09:27:16+07:00] [INFO] WMS #227 proteksi bukti POD
+- Batasi create, write dan unlink pada ORM, pakai satu resolver DO dan interval UTC hari WITA. TAMBAH tes Admin, replay, rollback, historis dan rejected.
+- Checkpoint 01a69f7b dipertahankan. Review independen dan hasil runtime wajib sebelum publikasi.
+- Task managed by codex agent at 2026-12-31T09:27:16+07:00
+
+[2026-12-31T09:29:57+07:00] [INFO] WMS #227 fixture collision DB kosong
+- Setval(id, false) mengulang ID persis termasuk ID pertama. Oracle UNIQUE tetap. Tambah id_dashboard_sales ke lingkungan uji lokal untuk PJP.
+- Task managed by codex agent at 2026-12-31T09:29:57+07:00
