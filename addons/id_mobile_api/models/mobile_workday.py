@@ -6,8 +6,15 @@ from zoneinfo import ZoneInfo
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.addons.id_base.models.business_day import business_date as _business_date
+from odoo.addons.id_base.models.business_day import BUSINESS_TZ, business_date as _business_date
 from odoo.tools.float_utils import float_is_zero
+
+
+def pod_day_domain(day):
+    """Half-open WITA business day expressed as naive UTC for the ORM."""
+    start = datetime.combine(day, datetime.min.time(), tzinfo=BUSINESS_TZ)
+    start = start.astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
+    return [("create_date", ">=", start), ("create_date", "<", start + timedelta(days=1))]
 
 
 def business_date():
@@ -216,7 +223,7 @@ class MobileWorkday(models.Model):
     COLLECT_WINDOW_DAYS = 7
 
     @api.model
-    def _delivery_manifest_pickings(self, assignment, day, trip_id=None):
+    def _delivery_manifest_pickings(self, assignment, day, trip_id=None, *, do_name=None):
         """Return the exact operational delivery scope shared by read and write APIs.
 
         The mobile account does not receive generic stock ACLs.  Sudo is safe only
@@ -233,6 +240,8 @@ class MobileWorkday(models.Model):
             ("state", "in", ("assigned", "done")),
             ("origin", "!=", False),
         ]
+        if do_name is not None:
+            domain.append(("name", "=", do_name))
         if trip_id is not None:
             domain.append(("origin", "=", trip_id))
         pickings = self.env["stock.picking"].sudo().search(
@@ -254,37 +263,44 @@ class MobileWorkday(models.Model):
         )
 
     @api.model
+    def _delivery_manifest_lines(self, picking):
+        """Map one DO already resolved by the assignment and WITA-day domain."""
+        picking.ensure_one()
+        lines = []
+        for move in picking.move_ids.filtered(lambda row: row.state != "cancel"):
+            quantity = move.product_uom._compute_quantity(
+                move.product_uom_qty, move.product_id.uom_id, round=False,
+            )
+            rounded = round(quantity)
+            if (
+                not math.isfinite(quantity)
+                or quantity <= 0
+                or not float_is_zero(quantity - rounded, precision_digits=6)
+                or rounded > 1_000_000_000
+            ):
+                raise UserError(
+                    _("Delivery %s requires positive whole base-unit quantities within the mobile limit.")
+                    % picking.name
+                )
+            code = (move.product_id.default_code or "").strip()
+            lines.append({
+                "id": str(move.id),
+                "name": f"[{code}] {move.product_id.name}" if code else move.product_id.name,
+                "quantity": rounded,
+                "unit": move.product_id.uom_id.name,
+            })
+        if not lines:
+            raise UserError(_("Delivery %s has no operational product lines.") % picking.name)
+        return lines
+
+    @api.model
     def _delivery_manifest_payload(self, assignment, day):
         """Map native DOs and stock moves to immutable PWA delivery tasks."""
         result = []
         owner = f"{assignment.company_id.id}:{assignment.user_id.id}"
         for picking in self._delivery_manifest_pickings(assignment, day):
             partner = picking.partner_id
-            lines = []
-            for move in picking.move_ids.filtered(lambda row: row.state != "cancel"):
-                quantity = move.product_uom._compute_quantity(
-                    move.product_uom_qty, move.product_id.uom_id, round=False,
-                )
-                rounded = round(quantity)
-                if (
-                    not math.isfinite(quantity)
-                    or quantity <= 0
-                    or not float_is_zero(quantity - rounded, precision_digits=6)
-                    or rounded > 1_000_000_000
-                ):
-                    raise UserError(
-                        _("Delivery %s requires positive whole base-unit quantities within the mobile limit.")
-                        % picking.name
-                    )
-                code = (move.product_id.default_code or "").strip()
-                lines.append({
-                    "id": str(move.id),
-                    "name": f"[{code}] {move.product_id.name}" if code else move.product_id.name,
-                    "quantity": rounded,
-                    "unit": move.product_id.uom_id.name,
-                })
-            if not lines:
-                raise UserError(_("Delivery %s has no operational product lines.") % picking.name)
+            lines = self._delivery_manifest_lines(picking)
             vehicle = getattr(picking, "fmcg_vehicle_id", False)
             vehicle_name = ""
             if vehicle:
@@ -319,15 +335,12 @@ class MobileWorkday(models.Model):
         from .mobile_command import extract_cmd_payload
 
         manifests = {task["id"]: task for task in deliveries}
-        start = datetime.combine(day, datetime.min.time(), tzinfo=ZoneInfo("Asia/Makassar"))
-        start = start.astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
         commands = self.env["id.mobile.command"].sudo().search([
             ("company_id", "=", assignment.company_id.id),
             ("user_id", "=", assignment.user_id.id),
             ("command_type", "=", "delivery.pod.submit"),
             ("status", "=", "accepted"),
-            ("create_date", ">=", start),
-            ("create_date", "<", start + timedelta(days=1)),
+            *pod_day_domain(day),
         ], order="id")
         accepted = {}
         for command in commands:

@@ -1368,8 +1368,9 @@ class TestMobileCommandsApi(MobileFixture, TransactionCase):
                     self._raw_log_insert(cr, row_id, vals["client_uuid"], user=owner)
                 else:
                     self._raw_log_insert(cr, row_id, str(uuid.uuid4()))
+                    # Reuse the exact ID even when this is the first insert on a fresh database.
                     cr.execute(
-                        "SELECT setval(pg_get_serial_sequence('id_mobile_command', 'id'), %s, true)", (row_id - 1,)
+                        "SELECT setval(pg_get_serial_sequence('id_mobile_command', 'id'), %s, false)", (row_id,)
                     )
             return original(model, vals)
 

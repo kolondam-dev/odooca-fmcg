@@ -25,7 +25,7 @@ class TestPodAttempt(TransactionCase):
                     "lines": [{"item_reason": "ITEM RUSAK"}] if reason else []}
             if parent:
                 data["supersedes_uuid"] = parent.client_uuid
-            return self.env["id.mobile.command"].create({"client_uuid": str(uuid.uuid4()),
+            return self.env["id.mobile.command"]._create_log_record({"client_uuid": str(uuid.uuid4()),
                 "command_type": "delivery.pod.submit", "fingerprint": "fixture", "user_id": self.env.uid,
                 "company_id": self.env.company.id, "payload_json": json.dumps({"payload": data}),
                 "occurred_at": at, "status": "accepted"})
@@ -53,7 +53,7 @@ class TestPodAttempt(TransactionCase):
 
     def test_malformed_payload_and_cross_company_do_not_leak(self):
         foreign = self.env["res.company"].create({"name": "POD foreign"})
-        cmd = self.env["id.mobile.command"].create({"client_uuid": str(uuid.uuid4()),
+        cmd = self.env["id.mobile.command"]._create_log_record({"client_uuid": str(uuid.uuid4()),
             "command_type": "delivery.pod.submit", "fingerprint": "malformed", "user_id": self.env.uid,
             "company_id": foreign.id, "payload_json": "not JSON", "status": "accepted"})
         self.env.flush_all()
