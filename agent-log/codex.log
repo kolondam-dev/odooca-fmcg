@@ -1022,6 +1022,10 @@
 - Setval(id, false) mengulang ID persis termasuk ID pertama. Oracle UNIQUE tetap. Tambah id_dashboard_sales ke lingkungan uji lokal untuk PJP.
 - Task managed by codex agent at 2026-12-31T09:29:57+07:00
 
+[2027-01-01T08:23:22+07:00] [INFO] D2 native satu perusahaan
+- TAMBAH tes WITA, ACL, scope beku, DO dan invoice. RED 4, instalasi 16/16, upgrade 34/34, Chromium desktop dan tablet lulus. Lokal saja.
+- Task managed by codex agent at 2027-01-01T08:23:22+07:00
+
 [2027-01-01T08:37:04+07:00] [INFO] Regresi rekap absensi native e8224c6
 - TAMBAH tes penyebut cuti, lokasi efektif dan checkout otomatis. Odoo disposable 17/17, enam kegagalan kontrol negatif. Review independen lulus untuk cakupan tes.
 - Tanpa perubahan kebijakan, runtime, seed atau klien. #230 terpisah.

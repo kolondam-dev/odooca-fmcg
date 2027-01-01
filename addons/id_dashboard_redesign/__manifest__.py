@@ -10,6 +10,8 @@
         "id_dashboard_redesign/static/src/adapters.js",
         "id_dashboard_redesign/static/src/action.js",
         "id_dashboard_redesign/static/src/action.xml",
+        "id_dashboard_redesign/static/src/outlet.js",
+        "id_dashboard_redesign/static/src/outlet.xml",
     ]},
     "uninstall_hook": "uninstall_hook",
     "installable": True,

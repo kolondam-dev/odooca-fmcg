@@ -96,9 +96,10 @@ class TestDashboardBridge(TransactionCase):
         self.assertEqual(data["total"]["net"], 0)
         self.assertEqual(data["total"]["orders"], 0)
 
-    def test_action_scope_is_d1_only(self):
+    def test_action_scope_d1_and_d2(self):
         self.assertEqual(self.env.ref("id_dashboard_sales.action_sales_productivity").tag, "id_dashboard_redesign.d1")
-        self.assertFalse(self.env.ref("id_dashboard_redesign.action_d2", raise_if_not_found=False))
+        self.assertEqual(self.env.ref("id_dashboard_redesign.action_d2").tag, "id_dashboard_redesign.d2")
+        self.assertFalse(self.env.ref("id_dashboard_redesign.action_d3", raise_if_not_found=False))
 
     def test_refund_is_posted_accounting_amount_not_so_subtraction(self):
         accounts = {}

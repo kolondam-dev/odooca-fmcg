@@ -6,6 +6,12 @@
 - [F] Odoo 19.0-20261231 disposable 17/17. Enam kegagalan pada salinan kontrol yang menghitung pending, memakai lokasi terkini dan mensyaratkan checkout untuk kehadiran. Planner memilih odoo_install dan upgrade.
 - [BU] CI remote dan perangkat fisik belum diverifikasi. #230 terpisah. Tanpa perubahan runtime, kebijakan, payroll atau seed.
 
+## 2027-01-01T08:23:22+07:00 — Codex D2, kandidat lokal
+
+- [F] 4ecb04d, tree kode 43bc81d8e947b84b4936c3f03e1a0951e0b6dda5. D2 satu perusahaan, periode WITA, SO confirmed sesuai record rules. Outlet unik memakai pasangan perusahaan/outlet. Distribusi manajer memakai cakupan terbit beku dan omzet SO positif bersih sebelum pajak seluruh SKU per outlet. Tidak ada klasifikasi historis dari master kini. D1 dan PJP tetap.
+- TAMBAH TransactionCase /id_dashboard_redesign. RED 4 kasus sebelum RPC. Instalasi 16/16, upgrade gabungan /id_dashboard_sales 34/34. A dua baris Rp1.000 dan B SKU lain Rp3.000 memberi 50% dan 25%. DO done dan invoice posted terkait Rp300 tidak mengubah hasil. Chromium 1440×900 dan 768×1024 membedakan tanpa cakupan, tanpa pembagi dan nol. Drill hanya A.
+- [BU] Terjemahan D2 ditunda sesuai instruksi. Review independen dan CI remote belum dilakukan. Tidak ada deploy atau seed.
+
 ## 2026-12-31 — Codex WMS #227 — SESUAIKAN
 
 - [F] Pada database baru, setval(0, true) gagal sebelum benturan primary key. Fixture sekarang memakai setval(id, false) untuk mengulang ID pertama. Sepuluh kasus handover berjalan di Odoo 19 dengan id_approval pada e9ac608. Suite gabungan pertama juga perlu id_dashboard_sales untuk pengujian PJP.
