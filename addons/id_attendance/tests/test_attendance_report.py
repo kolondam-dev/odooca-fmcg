@@ -48,7 +48,7 @@ class TestAttendanceReport(TransactionCase):
             )],
         })
 
-    def _attendance(self, day=None, completed=True):
+    def _attendance(self, day=None, completed=True, *, full_shift=False):
         day = day or self.day
 
         # Reporting fixtures need valid model links, not actual photo contents.
@@ -56,24 +56,29 @@ class TestAttendanceReport(TransactionCase):
         user = self.env.user
         evidence_model = self.env["id.mobile.evidence"].sudo()
 
-        def evidence():
+        def evidence(event):
             return evidence_model.create({
                 "client_uuid": str(uuid4()),
                 "user_id": user.id,
                 "company_id": self.company.id,
+                **({
+                    "attendance_employee_id": self.employee.id,
+                    "attendance_office_id": self.employee.pwa_attendance_office_id.id,
+                    "attendance_event": event,
+                } if self.employee.pwa_attendance_office_id else {}),
                 "fingerprint": "report-fixture",
                 "receipt_json": "{}",
                 "original": photo,
                 "watermarked": photo,
             })
 
-        in_evidence = evidence()
-        out_evidence = evidence() if completed else None
+        in_evidence = evidence("check_in")
+        out_evidence = evidence("check_out") if completed else None
         return self.env["hr.attendance"].sudo().create({
             "employee_id": self.employee.id,
             "pwa_business_date": day,
-            "check_in": datetime.combine(day, datetime.min.time()) + timedelta(minutes=17),
-            "check_out": datetime.combine(day, datetime.min.time()) + timedelta(hours=8, minutes=40),
+            "check_in": datetime.combine(day, datetime.min.time()) + timedelta(minutes=0 if full_shift else 17),
+            "check_out": datetime.combine(day, datetime.min.time()) + timedelta(minutes=540 if full_shift else 520),
             "in_mode": "pwa",
             "out_mode": "pwa" if completed else "auto_check_out",
             "pwa_check_in_evidence_id": in_evidence.id,
@@ -147,8 +152,12 @@ class TestAttendanceReport(TransactionCase):
         self.assertEqual(rows[next_day].planned_minutes, 420)
 
     def test_auto_checkout_does_not_supply_pwa_work_minutes(self):
-        self._attendance(completed=False)
-        _report, rows = self._generate()
+        punch = self._attendance(completed=False)
+        report, rows = self._generate()
+        self.assertTrue(punch.check_in and punch.pwa_check_in_evidence_id)
+        self.assertEqual(punch.out_mode, "auto_check_out")
+        self.assertEqual((report.present_day_total, report.required_day_total,
+                          report.attendance_rate, report.incomplete_day_total), (1, 1, 100, 1))
         row = rows[self.day]
         self.assertEqual(row.status, "incomplete")
         self.assertFalse(row.check_out)
@@ -333,3 +342,108 @@ class TestAttendanceReport(TransactionCase):
         self.assertTrue(row.correction_applied)
         self.assertEqual((row.status, row.required_minutes, row.scheduled_minutes), ("present", 480, 480))
         self.assertEqual((attendance.check_in, attendance.check_out, attendance.pwa_check_in_evidence_id), original)
+
+    def test_verified_checkout_same_rate_with_work_minutes(self):
+        punch = self._attendance()
+        report, rows = self._generate()
+        self.assertTrue(punch.pwa_check_out_evidence_id)
+        self.assertEqual((report.present_day_total, report.required_day_total,
+                          report.attendance_rate, report.incomplete_day_total), (1, 1, 100, 0))
+        row = rows[self.day]
+        self.assertEqual((row.status, row.check_out, row.scheduled_minutes), ("present", punch.check_out, 443))
+
+    def test_pending_then_refused_pair(self):
+        self._check_pair(approve=False)
+
+    def test_pending_then_partially_excused_pair(self):
+        self._check_pair(approve=True)
+
+    def _check_pair(self, approve):
+        day_b = self.day + timedelta(days=1)
+        punch = self._attendance(full_shift=True)
+        keys = ["check_in", "check_out", "pwa_check_in_evidence_id", "pwa_check_out_evidence_id"]
+        original = punch.read(keys)
+        self.env.user.tz = "Asia/Makassar"
+        holiday = self.env["resource.calendar.leaves"].create({
+            "name": "Early closure", "company_id": self.company.id, "calendar_id": self.calendar.id,
+            "date_from": datetime(2026, 11, 26, 8), "date_to": datetime(2026, 11, 26, 9),
+        })
+        self.assertEqual((holiday.date_from, holiday.date_to), (datetime(2026, 11, 26, 8), datetime(2026, 11, 26, 9)))
+        kind = self.env["hr.leave.type"].create({
+            "name": "Hourly leave", "company_id": self.company.id, "requires_allocation": False,
+            "request_unit": "hour", "leave_validation_type": "hr", "pwa_report_category": "leave",
+        })
+        accepted, pending = self.env["hr.leave"].create([{
+            "employee_id": self.employee.id, "holiday_status_id": kind.id,
+            "request_date_from": day_b, "request_date_to": day_b, "request_unit_hours": True,
+            "request_hour_from": hour, "request_hour_to": hour + 1,
+        } for hour in (8, 13)])
+        accepted.action_approve()
+        self.assertEqual((accepted.state, pending.state), ("validate", "confirm"))
+
+        def check_summary(resolved):
+            report, rows = self._generate(self.day, day_b)
+            a, b = rows[self.day], rows[day_b]
+            self.assertEqual((a.status, a.attendance_id, a.scheduled_minutes), ("present", punch, 480))
+            self.assertFalse(b.attendance_id)
+            self.assertEqual(b.status, "absent" if resolved else "pending")
+            self.assertEqual((b.planned_minutes, b.pending_minutes), (420, 0 if resolved else 60))
+            self.assertEqual((b.required_minutes, b.leave_minutes),
+                             (300, 120) if resolved and approve else (360, 60))
+            self.assertEqual((report.present_day_total, report.required_day_total, report.absent_day_total,
+                              report.attendance_rate), (1, 2, 1, 50) if resolved else (1, 1, 0, 100))
+            single, only = self._generate(day_b, day_b)
+            self.assertEqual(only[day_b].status, b.status)
+            # Zero stored with no denominator is unavailable, unlike a genuine 0/1.
+            self.assertEqual((single.present_day_total, single.required_day_total, single.absent_day_total,
+                              single.attendance_rate), (0, 1, 1, 0) if resolved else (0, 0, 0, 0))
+            punch.invalidate_recordset(keys)
+            self.assertEqual(punch.read(keys), original)
+
+        check_summary(False)
+        if approve:
+            pending.action_approve()
+        else:
+            pending.action_refuse()
+        self.assertEqual(pending.state, "validate" if approve else "refuse")
+        check_summary(True)
+
+    def test_effective_location_with_one_office_and_calendar(self):
+        day_b = self.day + timedelta(days=1)
+        office = self.env["id.mobile.office"].create({
+            "name": "Shared verified office", "company_id": self.company.id,
+            "latitude": 1.493, "longitude": 124.841,
+            "coordinate_status": "verified", "coordinate_note": "Report fixture",
+        })
+        self.employee.pwa_attendance_office_id = office
+        location_b = self.location.copy({"name": "Location B"})
+        self.employee.create_version({
+            "date_version": day_b, "resource_calendar_id": self.calendar.id, "work_location_id": location_b.id,
+        })
+        before = self._generate(self.day, day_b)[1]
+        self.assertEqual([before[d].planned_minutes for d in (self.day, day_b)], [480, 480])
+        self._holiday("regional", date_to=day_b, work_location_id=self.location.id)
+        for punched in (False, True):
+            if punched:
+                punches = self._attendance(full_shift=True) | self._attendance(day_b, full_shift=True)
+                keys = ["check_in", "check_out", "pwa_check_in_evidence_id", "pwa_check_out_evidence_id"]
+                original = punches.read(keys)
+            report, rows = self._generate(self.day, day_b)
+            a, b = rows[self.day], rows[day_b]
+            self.assertEqual((a.calendar_id, b.calendar_id), (self.calendar, self.calendar))
+            self.assertEqual(self.employee.pwa_attendance_office_id, office)
+            self.assertEqual((a.work_location_id, b.work_location_id), (self.location, location_b))
+            self.assertIn("regional", a.holiday_notes)
+            self.assertFalse(b.holiday_notes)
+            self.assertEqual((a.planned_minutes, a.required_minutes, b.planned_minutes, b.required_minutes),
+                             (0, 0, 480, 480))
+            self.assertEqual((a.status, b.status), ("unscheduled", "present") if punched else ("holiday", "absent"))
+            self.assertEqual((report.required_day_total, report.present_day_total), (1, int(punched)))
+            if punched:
+                self.assertEqual((a.attendance_id, b.attendance_id), tuple(punches))
+                self.assertEqual((a.scheduled_minutes, b.scheduled_minutes), (0, 480))
+                for punch in punches:
+                    for proof in (punch.pwa_check_in_evidence_id, punch.pwa_check_out_evidence_id):
+                        self.assertEqual(proof.attendance_office_id, office)
+                punches.invalidate_recordset(keys)
+                self.assertEqual(punches.read(keys), original)
