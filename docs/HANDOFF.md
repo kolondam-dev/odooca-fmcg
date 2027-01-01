@@ -1,3 +1,11 @@
+## 2027-01-01T08:37:04+07:00 — Codex — Rekap absensi native
+
+- [F] Basis 4ecb04d, tes e8224c6 di addons/id_attendance/tests/test_attendance_report.py. TAMBAH cakupan penyebut cuti, lokasi kerja efektif dan checkout otomatis. Review independen lulus untuk cakupan tes.
+- [F] Hari A hadir dan B pending menghasilkan 1/1 dengan 360 menit wajib pada B. Setelah keputusan parsial, 1/2 dengan 300 menit jika disetujui atau 360 jika ditolak. B sendiri berubah dari penyebut kosong menjadi 0/1.
+- [F] Kantor dan kalender tetap. Libur lokasi A tidak mengikuti karyawan ke B. Checkout otomatis tetap menghitung kehadiran tetapi tidak memberikan menit terverifikasi.
+- [F] Odoo 19.0-20261231 disposable 17/17. Enam kegagalan pada salinan kontrol yang menghitung pending, memakai lokasi terkini dan mensyaratkan checkout untuk kehadiran. Planner memilih odoo_install dan upgrade.
+- [BU] CI remote dan perangkat fisik belum diverifikasi. #230 terpisah. Tanpa perubahan runtime, kebijakan, payroll atau seed.
+
 ## 2027-01-01T08:23:22+07:00 — Codex D2, kandidat lokal
 
 - [F] 4ecb04d, tree kode 43bc81d8e947b84b4936c3f03e1a0951e0b6dda5. D2 satu perusahaan, periode WITA, SO confirmed sesuai record rules. Outlet unik memakai pasangan perusahaan/outlet. Distribusi manajer memakai cakupan terbit beku dan omzet SO positif bersih sebelum pajak seluruh SKU per outlet. Tidak ada klasifikasi historis dari master kini. D1 dan PJP tetap.
