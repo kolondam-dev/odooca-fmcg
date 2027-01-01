@@ -1021,3 +1021,7 @@
 [2026-12-31T09:29:57+07:00] [INFO] WMS #227 fixture collision DB kosong
 - Setval(id, false) mengulang ID persis termasuk ID pertama. Oracle UNIQUE tetap. Tambah id_dashboard_sales ke lingkungan uji lokal untuk PJP.
 - Task managed by codex agent at 2026-12-31T09:29:57+07:00
+
+[2027-01-01T08:23:22+07:00] [INFO] D2 native satu perusahaan
+- TAMBAH tes WITA, ACL, scope beku, DO dan invoice. RED 4, instalasi 16/16, upgrade 34/34, Chromium desktop dan tablet lulus. Lokal saja.
+- Task managed by codex agent at 2027-01-01T08:23:22+07:00

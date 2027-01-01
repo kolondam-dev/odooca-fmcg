@@ -56,7 +56,7 @@ class AssortmentScope(models.Model):
         return True
 
     @api.model
-    def _distribution(self, period, filtered):
+    def _distribution(self, period, filtered, *, include_buyers=False):
         if not self.env.user.has_group("sales_team.group_sale_manager") or filtered:
             return {"available": False, "reason": "manager_unfiltered_scope_required", "rows": []}
         scopes = self.search([("company_id", "in", self.env.companies.ids), ("published", "=", True),
@@ -79,16 +79,17 @@ class AssortmentScope(models.Model):
                 ("order_id.state", "in", ["sale", "done"]), ("order_id.partner_id", "in", outlets),
                 ("order_id.date_order", ">=", _to_utc(scope.date_from)),
                 ("order_id.date_order", "<", _to_utc(date.fromisoformat(period["end"])+timedelta(days=1))),
-                ("display_type", "=", False), ("product_id", "!=", False)])
+                ("display_type", "=", False), ("product_id", "!=", False)], limit=100001)
             if len(lines) > 100000:
                 raise UserError(_("Too many distribution lines; narrow the period."))
             weights, buyers, fx = defaultdict(float), defaultdict(set), {}
             service = self.env["id.sales.productivity"]
+            product_set = set(products)
             for line in lines:
                 factor = service._conversion(line.order_id, fx)
                 outlet = line.order_id.partner_id.id
                 weights[outlet] += line.price_subtotal*factor
-                if line.product_uom_qty > 0 and line.price_subtotal > 0 and line.product_id.id in products:
+                if line.product_uom_qty > 0 and line.price_subtotal > 0 and line.product_id.id in product_set:
                     buyers[line.product_id.id].add(outlet)
             denominator = sum(max(value, 0) for value in weights.values())
             for product in self.env["product.product"].browse(products):
@@ -97,5 +98,7 @@ class AssortmentScope(models.Model):
                     "sku": product.display_name, "selling": len(sold), "eligible": len(outlets),
                     "numeric": len(sold)/len(outlets)*100 if outlets else None,
                     "weighted": sum(max(weights[p], 0) for p in sold)/denominator*100 if denominator > 0 else None})
+                if include_buyers:
+                    rows[-1]["buyer_ids"] = sorted(sold)
         return {"available": True, "rows": rows, "scope_count": len(scopes),
                 "basis": "published_eligibility_and_positive_net_observed_company_SO_turnover"}
