@@ -2,7 +2,15 @@
 set -euo pipefail
 umask 077
 cd "$(git rev-parse --show-toplevel)"
-[[ $# == 2 && "$1" =~ ^(24|35)$ ]]
+[[ $# -ge 2 && $# -le 3 && "$1" =~ ^(24|35)$ ]]
+mode=${3:-receipt}
+[[ "$mode" =~ ^(receipt|force-stop|reboot)$ ]]
+recovery_args=()
+test_class=DisposableOdooReceiptTest
+if [[ "$mode" != receipt ]]; then
+    recovery_args=(--recovery)
+    test_class=OutboxRecoveryFixtureTest
+fi
 api=$1
 mkdir -p "$2"
 evidence=$(realpath "$2")
@@ -63,8 +71,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-printf 'sha=%s\napi=%s\nabi=x86_64\nfixture=b09-apk-v1\nuuid=%s\n' \
-    "$head" "$api" "$DEV02A_UUID" > "$metadata"
+printf 'sha=%s\napi=%s\nabi=x86_64\nfixture=b09-apk-v1\nuuid=%s\nmode=%s\n' \
+    "$head" "$api" "$DEV02A_UUID" "$mode" > "$metadata"
 [[ -z "$(git status --porcelain --untracked-files=no)" ]]
 if [[ -n ${DEV02A_EXPECTED_SHA:-} ]]; then [[ "$head" == "$DEV02A_EXPECTED_SHA" ]]; fi
 phase=kvm
@@ -74,9 +82,18 @@ test "$(uname -m)" = x86_64
 grep -qi 'KVM.*usable' "$scratch/kvm.log"
 
 phase=fixture_day
-[[ "$(TZ=Asia/Makassar date +%u)" != 7 ]]
+gateway_args=()
+if [[ "$mode" == receipt ]]; then
+    unset DEV03A_FIXTURE_DATE
+    [[ "$(TZ=Asia/Makassar date +%u)" != 7 ]]
+    business_date=$(TZ=Asia/Makassar date +%F)
+else
+    export DEV03A_FIXTURE_DATE=2026-11-16
+    business_date=$DEV03A_FIXTURE_DATE
+    gateway_args=(--drop-first-command-receipt)
+fi
 printf 'runner_os=%s\nrunner_image_version=%s\nbusiness_date_hint=%s\n' \
-    "${ImageOS:-local}" "${ImageVersion:-local}" "$(TZ=Asia/Makassar date +%F)" >> "$metadata"
+    "${ImageOS:-local}" "${ImageVersion:-local}" "$business_date" >> "$metadata"
 
 phase=tls_certificate
 res=$scratch/res
@@ -96,7 +113,7 @@ sha256sum "$app" "$tests" > "$evidence/apk.sha256"
 
 phase=backend
 backend_started=true
-backend_start > "$scratch/backend.log" 2>&1
+backend_start "${gateway_args[@]}" > "$scratch/backend.log" 2>&1
 
 phase=emulator
 export ANDROID_AVD_HOME="$scratch/avd"
@@ -133,16 +150,44 @@ run_apk_phase() {
     local junit="files/b09-$DEV02A_UUID-$1.xml"
     timeout 10 "$adb" shell run-as com.kolondam.odooca.field rm -f "$junit" > "$scratch/adb.log" 2>&1
     # Pass the random TEST password over stdin and never upload raw runner output.
-    printf '%s\n' "am instrument -w -r -e class com.kolondam.odooca.field.DisposableOdooReceiptTest \
+    printf '%s\n' "am instrument -w -r -e class com.kolondam.odooca.field.$test_class \
         -e listener com.kolondam.odooca.field.B09XmlListener \
-        -e dev02a true -e phase $invocation -e uuid $DEV02A_UUID \
+        -e dev02a true -e dev03a true -e phase $invocation -e uuid $DEV02A_UUID \
         -e fixturePassword $FMCG_STAGING_PASSWORD_1 -e snapshotVersion '$version' \
         com.kolondam.odooca.field.test/androidx.test.runner.AndroidJUnitRunner" \
         | timeout 120 "$adb" shell > "$scratch/instrumentation" 2>&1
     timeout 10 "$adb" exec-out run-as com.kolondam.odooca.field cat "$junit" > "$scratch/junit.xml" 2>"$scratch/adb.log"
     python3 android/tools/dev02a_instrumentation.py "$scratch/instrumentation" "$scratch/junit.xml" \
-        "$evidence/$invocation.xml" "$DEV02A_UUID" "$invocation" \
+        "$evidence/$invocation.xml" "$DEV02A_UUID" "$invocation" "${recovery_args[@]}" \
         > "$scratch/$invocation.json"
+    cp "$scratch/$invocation.json" "$evidence/"
+}
+
+emulator_restart() {
+    local original_boot current_boot deadline running_pid
+    if [[ "$mode" == force-stop ]]; then
+        timeout 15 "$adb" shell am force-stop com.kolondam.odooca.field
+        running_pid=$(timeout 10 "$adb" shell 'pidof com.kolondam.odooca.field || true' | tr -d '\r')
+        [[ -z "$running_pid" ]]
+        printf 'force_stop=passed\n' >> "$metadata"
+    else
+        original_boot=$(timeout 10 "$adb" shell settings get global boot_count | tr -d '\r')
+        [[ "$original_boot" =~ ^[0-9]+$ ]]
+        timeout 15 "$adb" reboot
+        deadline=$((SECONDS + 300))
+        while true; do
+            current_boot=$(timeout 5 "$adb" shell settings get global boot_count 2>/dev/null | tr -d '\r' || true)
+            if [[ "$current_boot" =~ ^[0-9]+$ ]] && (( current_boot > original_boot )) &&
+                [[ "$(timeout 5 "$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]] &&
+                timeout 5 "$adb" shell pm path android > "$scratch/pm.log" 2>&1; then
+                break
+            fi
+            kill -0 "$emulator_pid" && (( SECONDS < deadline )) || return 1
+            sleep 3
+        done
+        timeout 15 "$adb" reverse tcp:18443 tcp:18443 > "$scratch/adb.log" 2>&1
+        printf 'reboot_boot_count_incremented=passed\n' >> "$metadata"
+    fi
 }
 
 phase=audit_before
@@ -151,13 +196,26 @@ phase=apk_first
 run_apk_phase first
 phase=audit_after
 backend_audit after
-phase=apk_replay
-version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["request"]["payload"]["snapshot_version"])' \
-    "$scratch/first.json")
-run_apk_phase replay "$version"
+if [[ "$mode" == receipt ]]; then
+    phase=apk_replay
+    version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["request"]["payload"]["snapshot_version"])' \
+        "$scratch/first.json")
+    run_apk_phase replay "$version"
+else
+    phase=verify_before_retry
+    python3 android/tools/verify_dev03a_device.py "$scratch" "$mode" before-retry > "$evidence/before-retry.json"
+    phase=emulator_restart
+    emulator_restart
+    phase=apk_recover
+    run_apk_phase recover
+fi
 phase=audit_replay
 backend_audit after_replay
 phase=verify
-python3 android/tools/verify_dev02a_apk.py "$scratch"/{first,replay,before,after,after_replay}.json > "$scratch/verifier.json"
-for file in first replay before after after_replay verifier; do cp "$scratch/$file.json" "$evidence/"; done
+if [[ "$mode" == receipt ]]; then
+    python3 android/tools/verify_dev02a_apk.py "$scratch"/{first,replay,before,after,after_replay}.json > "$scratch/verifier.json"
+else
+    python3 android/tools/verify_dev03a_device.py "$scratch" "$mode" final > "$scratch/verifier.json"
+fi
+for file in before after after_replay verifier; do cp "$scratch/$file.json" "$evidence/"; done
 phase=complete

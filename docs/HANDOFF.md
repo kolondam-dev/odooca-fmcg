@@ -1,3 +1,8 @@
+## 2027-01-02T14:47:30+07:00 — DEV-03A-SYNC-05 privat #217
+
+- [F] Integrasi 8f144c4 dan f76174c. Android serta workflow #217 identik. Addon dan fixture #242 dari main. Konflik terbatas pada HANDOFF dan log.
+- [BU] Uji persetujuan dan replay dicatat terpisah. CI publik dan perangkat belum diuji. Menunggu review Lead dan keputusan publikasi baru.
+
 ## 2027-01-02 — Codex #242 visual — Dampak test SESUAIKAN
 
 - [F] scripts/ui/dashboard_fixture.py pada 2cf859f3 gagal di baris 46 karena aktor berulang tanpa tier. Fixture sekarang menolak tier lama dan memakai aktor sah per tier. Data diskon, invoice, finance dan WMS dipertahankan. Tidak ada pemanggilan keputusan lain di scripts, docs/ui atau workflow CI.
@@ -30,6 +35,11 @@
 - [F] Pemulihan parsial dari patch pada 4ecb04d. Kode kategori disimpan saat dipilih, callback terdaftar diperiksa sebelum keputusan. Trigger dan keputusan memakai savepoint. Uji disposable 56 lulus termasuk HTTP. Dua kontrol tanpa savepoint gagal sesuai harapan. Dua transaksi menguji konflik submit dan keputusan.
 - [BU] Review independen dan CI lengkap belum dilakukan. Kandidat lama tidak tersedia.
 
+## 2027-01-02T01:31:38+07:00 — DEV-03A-SYNC-04 privat #217
+
+- [F] Integrasi 0de57e3 dan 2fcadea. Android dan workflow #217 tetap identik. Semua addon termasuk D2 dan tes #239 mengikuti main. Riwayat log dan HANDOFF kedua sisi dipertahankan.
+- [BU] Bukti runtime lokal terpisah. Belum ada CI atau emulator gabungan. Publikasi dan Ready menunggu keputusan baru.
+
 ## 2027-01-01T08:37:04+07:00 — Codex — Rekap absensi native
 
 - [F] Basis 4ecb04d, tes e8224c6 di addons/id_attendance/tests/test_attendance_report.py. TAMBAH cakupan penyebut cuti, lokasi kerja efektif dan checkout otomatis. Review independen lulus untuk cakupan tes.
@@ -43,6 +53,12 @@
 - [F] 4ecb04d, tree kode 43bc81d8e947b84b4936c3f03e1a0951e0b6dda5. D2 satu perusahaan, periode WITA, SO confirmed sesuai record rules. Outlet unik memakai pasangan perusahaan/outlet. Distribusi manajer memakai cakupan terbit beku dan omzet SO positif bersih sebelum pajak seluruh SKU per outlet. Tidak ada klasifikasi historis dari master kini. D1 dan PJP tetap.
 - TAMBAH TransactionCase /id_dashboard_redesign. RED 4 kasus sebelum RPC. Instalasi 16/16, upgrade gabungan /id_dashboard_sales 34/34. A dua baris Rp1.000 dan B SKU lain Rp3.000 memberi 50% dan 25%. DO done dan invoice posted terkait Rp300 tidak mengubah hasil. Chromium 1440×900 dan 768×1024 membedakan tanpa cakupan, tanpa pembagi dan nol. Drill hanya A.
 - [BU] Terjemahan D2 ditunda sesuai instruksi. Review independen dan CI remote belum dilakukan. Tidak ada deploy atau seed.
+
+## 2026-12-31T14:37:53+07:00 — DEV-03A #217 · sinkronisasi privat setelah #227
+
+- [F] Parent pertama 035e7229f456bb6e4c2ca2f5a1ba95e53ec26d37, parent kedua 4ecb04d6d85d56718896942fc30eead2ec55196b. Konflik HANDOFF dan log diselesaikan dengan mempertahankan blok kedua sisi. Android dan runner mengikuti #217. Backend mengikuti main.
+- Dampak test **SESUAIKAN**. Periksa outbox, kontrak, receipt order, manifest pengiriman dan retur. Perubahan penulisan ledger menyentuh jalur bersama. Kebijakan B03 tetap terbuka.
+- [BU] Run 52839291075 berlaku untuk parent pertama saja. Verifikasi ulang recovery API 35 pada SHA gabungan memerlukan otorisasi terpisah. Tunggu review Lead, CI dan keputusan baru sebelum Ready. Merge HOLD.
 
 ## 2026-12-31 — Codex WMS #227 — SESUAIKAN
 
@@ -58,6 +74,12 @@
 
 - [F] Basis ba893e66 dan c8ca14aa. Baris manifest dari Odoo saat submit disimpan terpisah dari payload. Uji assigned 10, klaim 8, POD 6, done 8, retur 2. Klaim berbeda atau bukti lama tanpa baris server memerlukan catatan. Snapshot saat submit tidak membuktikan waktu muat fisik.
 - [BU] CI dan review ulang wajib. Lanjutkan retur terpisah dan penerbitan saat validasi sesuai [backlog WMS dan TMS](dashboard/WAREHOUSE_DEPTH.md). Visual gudang dan TMS hanya backlog. Tanpa deploy atau mutasi live.
+
+## 2026-12-30T23:00:21+07:00 — DEV-03A #217, sinkronisasi privat (Codex)
+
+- [F] Parent 5d44c4dfcca5c5fdb18cf9f01183cdeb2027a2f6 dan main ba893e66de69670357d4c5c7e8e67907032c5809. Log main dipertahankan, enam entri DEV-03A dipulihkan dari 1a248cc0. Alur Android mempertahankan SDK 37.1 revisi 1, pemeriksaan major/minor dan opsi recovery.
+- Dampak test **TAMBAH**. Periksa 17 kegagalan browser terdahulu terhadap perbaikan tanggal WITA #229 serta uji ulang antrean dan recovery pada sumber baru. Bukti lama hanya berlaku untuk sumber terdahulu.
+- [BU] CI pada checkout gabungan baru, force-stop dan reboot API 35, API 24 dan perangkat fisik. Tunggu otorisasi terpisah untuk dispatch manual dan review maintainer. Merge HOLD.
 
 ## 2026-12-29T07:08:47+07:00 — PWA: tanggal fixture WITA (Codex)
 
@@ -137,6 +159,20 @@
 ## 2026-11-29 — [BU] BE-20e 2/n PR #214: sinkron main 6773215 (claude-dev)
 
 - [F] GitHub menandai #214 "dirty" setelah #213 merge (konflik hanya `docs/HANDOFF.md`); rebase di atas `6773215`, kedua entri dipertahankan, planner `unknown` kosong. CI diulang pada HEAD baru. Menunggu konfirmasi Finance atas aturan tanggal posting kas custody terlambat [BU]. `collection_v2` tetap OFF.
+
+## 2026-11-29 — DEV-03A · Tindak lanjut PR #217 (Codex-Mobile Native)
+
+- [F] Base gate yang dikunci Lead `6773215`, head integrasi awal `493ba44`, arahan `1ca9592`. Kandidat Dev `cabfd94` memuat perbaikan tanggal fixture `b5d80f2` dan dua job recovery B09 opt-in. Required `android-gate` tetap terpisah.
+- [F] Kontrol Minggu WITA dengan Odoo disposable menghasilkan HTTP 422 `sunday_closed` setelah login, bootstrap, snapshot dan scope lulus. Kontrol Senin dengan tanggal bisnis fixture melewati penolakan tersebut dan memulihkan receipt dari satu ledger dan satu order. Rerun host pada `cabfd94` juga lulus dengan receipt `accepted` untuk `S00001`, satu ledger dan satu order, dan cleanup dengan nol resource Docker.
+- [F] Gate statis dan Gradle lulus pada `cabfd94`, termasuk 43 tes kontrak, lint, build APK debug dan instrumentation, serta OpenAPI. Planner memilih **full regression 11 suite** karena workflow dan kontrol CI berubah. Dampak test **TAMBAH**.
+- [BU] Kedua mode API 35 berhenti pada preflight KVM di Cloud. Masing-masing perlu satu job ber-KVM dan satu fixture/UUID sendiri. Lead perlu mengulang probe HTTP, verifikasi force-stop/reboot dan CI wajib pada SHA integrasi. PR #217 tetap DRAFT/HOLD. DEV-03B mengikuti checkpoint terpisah. [Bukti per skenario, checksum dan dispatch](android/DEV03A_OUTBOX.md).
+
+## 2026-11-28 — DEV-03A · Checkpoint outbox dan lost receipt (Codex-Mobile Native)
+
+- [F] Arahan `4646eec`, basis main selepas refresh `5b216da`, sumber teruji `653c312`. Probe HTTPS B09 sengaja memutus respons setelah server memproses command. Retry memakai UUID dan byte identik serta memulihkan receipt `accepted` untuk `S00001`. Audit pasca-putus dan pasca-replay cocok dengan satu ledger dan satu order. Cleanup mengonfirmasi nol resource Docker.
+- [F] Tes lama gagal saat flush kedua mengambil kembali row SENDING yang masih aktif. Mutex pada repositori singleton menserialkan recovery, planning dan send. Tes kini lulus dengan satu request dan satu attempt. Tes HTTP/Room mencakup backoff dan dependensi, 401 pertama, pergantian akun, serta pembatalan pengiriman dan pembukaan ulang Room file-backed.
+- [F] Gate statis, Gradle, 41 tes kontrak, 72 tes domain dan 9 tes data/Robolectric lulus. APK debug dan instrumentation dibangun. Planner memilih `android`. **Dampak test TAMBAH** untuk overlap, lost receipt dan pemulihan persisten. [Laporan, hash dan prosedur](android/DEV03A_OUTBOX.md).
+- [BU] Restart proses dan reboot emulator belum dibuktikan pada runtime karena Cloud tanpa KVM. Instrumentation serta prosedur B09 tersedia untuk review Lead. DEV-03B Storage mengikuti checkpoint terpisah.
 
 ## 2026-11-28T19:29:21+07:00 — Integrasi main ke PR #213 (Codex-Cloud1)
 
