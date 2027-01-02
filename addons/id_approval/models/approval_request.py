@@ -1,8 +1,19 @@
+from functools import wraps
+
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 
-COMMERCIAL_CATEGORIES = ("tactical_discount", "promo_program_usage")
+COMMERCIAL_CATEGORIES = ("tactical_discount", "promo_program_usage", "discount_below_hpp")
+
+
+def _atomic_workflow(method):
+    """Keep database effects atomic even when callers catch workflow errors."""
+    @wraps(method)
+    def atomic(self, *args, **kwargs):
+        with self.env.cr.savepoint():
+            return method(self, *args, **kwargs)
+    return atomic
 
 
 class FmcgApprovalRequest(models.Model):
@@ -24,7 +35,7 @@ class FmcgApprovalRequest(models.Model):
         required=True,
         tracking=True,
     )
-    category_code = fields.Char(related="category_id.code", string="Kode Kategori", store=True)
+    category_code = fields.Char(related="category_id.code", depends=["category_id"], store=True, string="Kode Kategori")
     res_model = fields.Char(string="Model Sasaran", required=True)
     res_id = fields.Integer(string="ID Record Sasaran", required=True)
     reference_document = fields.Char(string="Dokumen / Mitra Terkait", required=True, tracking=True)
@@ -80,7 +91,7 @@ class FmcgApprovalRequest(models.Model):
 
     def _server_owned_category(self):
         self.ensure_one()
-        return (self.category_id.code in self._server_owned_category_codes()
+        return (self.category_code in self._server_owned_category_codes()
                 or self.assigned_tiers_only or self.rejection_policy == "continue"
                 or (self.state == "draft" and (
                     self.category_id.assigned_tiers_only or self.category_id.rejection_policy == "continue"
@@ -88,11 +99,22 @@ class FmcgApprovalRequest(models.Model):
 
     @api.model
     def _server_owned_category_codes(self):
-        return COMMERCIAL_CATEGORIES
+        return tuple(self._approval_callback_models())
 
     @api.model
     def _server_owned_extra_fields(self):
         return set()
+
+    @api.model
+    def _create_from_document(self, document, vals):
+        document.ensure_one()
+        document.check_access("write")
+        context = {key: val for key, val in self.env.context.items() if not key.startswith("default_")}
+        request = self.with_context(context).sudo().create(dict(
+            vals, res_model=document._name, res_id=document.id, requested_by=self.env.uid,
+            company_id=(document.company_id or self.env.company).id,
+        ))
+        return request.with_env(self.env)
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -104,7 +126,7 @@ class FmcgApprovalRequest(models.Model):
                 if vals.get("category_id", default_category)
             ])
             if any(category.code in self._server_owned_category_codes() for category in categories):
-                raise AccessError("Ajukan persetujuan komersial dari penawaran terkait.")
+                raise AccessError("Ajukan persetujuan dari dokumen terkait.")
             for vals in vals_list:
                 category = categories.browse(vals.get("category_id", default_category) or [])
                 if category.assigned_tiers_only or category.rejection_policy == "continue":
@@ -117,7 +139,7 @@ class FmcgApprovalRequest(models.Model):
     def write(self, vals):
         if not self.env.su and {"rejection_policy", "assigned_tiers_only"}.intersection(vals):
             raise AccessError("Kebijakan pengajuan disalin dari workflow saat pengiriman.")
-        protected = {"commercial_fingerprint", "state", "line_ids", "current_tier_sequence",
+        protected = {"company_id", "commercial_fingerprint", "state", "line_ids", "current_tier_sequence",
                      "category_id", "category_code", "res_model", "res_id", "requested_by", "principal_id",
                      "principal_decided", "amount", "discount_percent", "snapshot_taken",
                      "manual_discount_amount", "program_discount_amount"} | self._server_owned_extra_fields()
@@ -180,7 +202,7 @@ class FmcgApprovalRequest(models.Model):
     def _compute_is_current_user_approver(self):
         current_user = self.env.user
         for rec in self:
-            if rec.state != "pending" or (rec.assigned_tiers_only and (
+            if rec.state != "pending" or (rec._server_owned_category() and (
                     rec.requested_by == current_user or rec.company_id not in self.env.companies)):
                 rec.is_current_user_approver = False
                 continue
@@ -217,8 +239,11 @@ class FmcgApprovalRequest(models.Model):
         return employee.parent_id.user_id if len(employee) == 1 else self.env["res.users"]
 
     def _search_is_current_user_approver(self, operator, value):
+        if operator in ("in", "not in") and len(value) == 1:
+            operator = "=" if operator == "in" else "!="
+            value = next(iter(value))
         if operator not in ("=", "!=") or not isinstance(value, bool):
-            return []
+            return NotImplemented
 
         current_user = self.env.user
         user_groups = current_user.group_ids.ids
@@ -243,8 +268,10 @@ class FmcgApprovalRequest(models.Model):
             req_ids.update(all_pending)
 
         for req in self.search([
-            ("state", "=", "pending"), "|", ("assigned_tiers_only", "=", True),
-            ("line_ids.approver_type", "=", "manager"),
+            ("state", "=", "pending"), "|", "|",
+            ("assigned_tiers_only", "=", True), ("line_ids.approver_type", "=", "manager"),
+            "&", ("requested_by", "=", current_user.id),
+            ("category_code", "in", self._server_owned_category_codes()),
         ]):
             if req.is_current_user_approver:
                 req_ids.add(req.id)
@@ -257,9 +284,11 @@ class FmcgApprovalRequest(models.Model):
         else:
             return [("id", "not in", list(req_ids))]
 
+    @_atomic_workflow
     def action_submit(self):
         """Membangun lines tier persetujuan dan mengaktifkan status pending."""
         for rec in self:
+            rec._lock_workflow_record()
             if rec.state != "draft":
                 continue
 
@@ -270,7 +299,8 @@ class FmcgApprovalRequest(models.Model):
                 raise UserError("Dokumen tidak cocok dengan proses workflow.")
 
             # Cari aturan tier yang sesuai dari kategori
-            target = self.env[rec.res_model].sudo().browse(rec.res_id).exists()
+            callback = rec._callback_target()
+            target = callback if callback is not None else self.env[rec.res_model].sudo().browse(rec.res_id).exists()
             if strict:
                 if not target:
                     raise UserError("Dokumen workflow tidak ditemukan.")
@@ -300,7 +330,7 @@ class FmcgApprovalRequest(models.Model):
                          f"(&le; {free_limit:.2f}%): tidak perlu persetujuan.",
                     subtype_xmlid="mail.mt_note",
                 )
-                rec._notify_target_record("approved")
+                rec._notify_target_record("approved", callback)
                 continue
             applicable_rules = rec.category_id._applicable_tier_rules(principal_id, rec.discount_percent, rec.amount)
             if not applicable_rules:
@@ -343,34 +373,52 @@ class FmcgApprovalRequest(models.Model):
                 subtype_xmlid="mail.mt_note",
             )
             # Notifikasi ke dokumen target
-            rec._notify_target_record("pending")
+            rec._notify_target_record("pending", callback)
 
-    def _lock_workflow_decision(self):
+    def _lock_workflow_record(self):
         self.ensure_one()
         self.check_access("write")
-        self.env.cr.execute("SELECT id FROM fmcg_approval_request WHERE id = %s FOR UPDATE", [self.id])
-        self.invalidate_recordset(["state", "current_tier_sequence", "line_ids"])
-        self.line_ids.invalidate_recordset(["state"])
+        # Odoo 19 SKIP LOCKED raises LockError on contention instead of waiting
+        # for a transaction that might already hold the document lock.
+        self.lock_for_update()
+        self.invalidate_recordset(["state", "current_tier_sequence", "line_ids", "is_current_user_approver"])
+        self.line_ids.invalidate_recordset(["state", "actual_approver_id"])
 
-    def action_approve(self, notes=""):
+    def _prepare_decision(self, expected_tier):
+        self._lock_workflow_record()
+        if self.state != "pending":
+            raise UserError("Pengajuan ini tidak sedang menunggu persetujuan.")
+        if expected_tier is None:
+            expected_tier = self.env.context.get("approval_expected_tier")
+        if expected_tier is not None:
+            if type(expected_tier) is not int or expected_tier != self.current_tier_sequence:
+                raise UserError("Tier persetujuan telah berubah. Muat ulang pengajuan.")
+        elif self.env.user in self.line_ids.actual_approver_id:
+            raise UserError("Muat ulang dan konfirmasi tier persetujuan berikutnya.")
+        if not self.env.su and not self.is_current_user_approver:
+            raise AccessError("Pengguna tidak berwenang memutuskan tier persetujuan ini.")
+        line = self.line_ids.filtered(
+            lambda item: item.tier_sequence == self.current_tier_sequence and item.state == "pending"
+        )
+        if len(line) != 1:
+            raise UserError("Harus ada tepat satu tier aktif.")
+        target = self._callback_target()
+        if self.category_code == "discount_below_hpp":
+            if target.state not in ("draft", "sent"):
+                raise UserError("Keputusan HPP hanya untuk penawaran terbuka.")
+            target._check_hpp_binding(decision=self)
+        return line, target
+
+    @_atomic_workflow
+    def action_approve(self, notes="", expected_tier=None):
         """Menyetujui tier aktif saat ini. Jika ini tier terakhir, status menjadi approved."""
         for rec in self:
-            rec._lock_workflow_decision()
-            if rec.state != "pending":
-                raise UserError("Pengajuan ini tidak sedang menunggu persetujuan.")
-
-            if not (rec.env.su or rec.is_current_user_approver):
-                raise AccessError("Pengguna tidak berwenang memutuskan tier persetujuan ini.")
-
-            if rec.category_code in COMMERCIAL_CATEGORIES and rec.res_model == "sale.order":
-                self.env["sale.order"].sudo().browse(rec.res_id)._check_commercial_approval_revision(rec)
-
-            current_line = rec.line_ids.filtered(
-                lambda line: line.tier_sequence == rec.current_tier_sequence and line.state == "pending"
-            )
-            if not current_line:
-                raise UserError("Tidak ditemukan tahapan persetujuan aktif untuk diproses.")
-
+            current_line, callback = rec._prepare_decision(expected_tier)
+            if rec.category_code in ("tactical_discount", "promo_program_usage"):
+                callback._check_commercial_approval_revision(rec)
+            if rec.category_code == "partner_credit_limit" and rec.currency_id.compare_amounts(
+                    rec.amount, callback.credit_limit):
+                raise UserError("Plafon kredit berubah. Ajukan ulang persetujuan.")
             current_line.sudo().write({
                 "state": "approved",
                 "actual_approver_id": self.env.user.id,
@@ -397,32 +445,21 @@ class FmcgApprovalRequest(models.Model):
                     body=f"Persetujuan <b>{rec.name}</b> telah disetujui penuh oleh {self.env.user.name}!",
                     subtype_xmlid="mail.mt_note",
                 )
-                rec._notify_target_record("approved")
+                rec._notify_target_record("approved", callback)
 
-    def action_reject(self, notes=""):
+    @_atomic_workflow
+    def action_reject(self, notes="", expected_tier=None):
         """Menolak pengajuan persetujuan."""
         for rec in self:
-            rec._lock_workflow_decision()
-            if rec.state != "pending":
-                raise UserError("Pengajuan ini tidak sedang menunggu persetujuan.")
-
-            if not (rec.env.su or rec.is_current_user_approver):
-                raise AccessError("Pengguna tidak berwenang memutuskan tier persetujuan ini.")
-
-            current_line = rec.line_ids.filtered(
-                lambda line: line.tier_sequence == rec.current_tier_sequence and line.state == "pending"
-            )
-            if current_line:
-                current_line.sudo().write({
-                    "state": "rejected",
-                    "actual_approver_id": self.env.user.id,
-                    "action_date": fields.Datetime.now(),
-                    "notes": notes or "Ditolak",
-                })
+            current_line, callback = rec._prepare_decision(expected_tier)
+            current_line.sudo().write({
+                "state": "rejected",
+                "actual_approver_id": self.env.user.id,
+                "action_date": fields.Datetime.now(),
+                "notes": notes or "Ditolak",
+            })
 
             if rec.rejection_policy == "continue":
-                if not current_line:
-                    raise UserError("Tidak ditemukan tahapan persetujuan aktif untuk diproses.")
                 next_tier = rec.current_tier_sequence + 1
                 next_line = rec.line_ids.filtered(lambda line: line.tier_sequence == next_tier)
                 if next_line:
@@ -437,24 +474,61 @@ class FmcgApprovalRequest(models.Model):
                 body=f"Pengajuan <b>{rec.name}</b> DITOLAK oleh {self.env.user.name}. Catatan: {notes or '-'}",
                 subtype_xmlid="mail.mt_note",
             )
-            rec._notify_target_record("rejected")
+            rec._notify_target_record("rejected", callback)
 
+    @_atomic_workflow
     def action_cancel(self):
         for rec in self:
             if rec._server_owned_category():
+                rec._lock_workflow_record()
                 if not (rec.env.su or rec.requested_by == rec.env.user):
                     raise AccessError("Pengajuan hanya dapat dibatalkan oleh pemohon.")
                 if rec.state not in ("draft", "pending"):
                     raise UserError("Pembatalan hanya berlaku untuk pengajuan yang masih berjalan.")
+            callback = rec._callback_target()
             rec._decision_writer().write({"state": "cancelled"})
-            rec._notify_target_record("cancelled")
+            rec._notify_target_record("cancelled", callback)
 
-    def _notify_target_record(self, status):
-        """Memanggil callback pada record model target jika tersedia."""
-        for rec in self:
-            target = self.env[rec.res_model].sudo().browse(rec.res_id).exists()
-            if target and hasattr(target, "_on_approval_status_change"):
-                target._on_approval_status_change(rec, status)
+    @api.model
+    def _approval_callback_models(self):
+        """Extend in server modules only, alongside the document trigger."""
+        return {
+            "new_sku": ("id_approval.cat_new_sku", "product.template"),
+            "partner_credit_limit": ("id_approval.cat_partner_credit_limit", "res.partner"),
+            "discount_below_hpp": ("id_approval.cat_discount_below_hpp", "sale.order"),
+            "promo_program_usage": ("id_approval.cat_promo_program_usage", "sale.order"),
+            "tactical_discount": ("id_approval.cat_tactical_discount", "sale.order"),
+        }
+
+    def _callback_target(self):
+        self.ensure_one()
+        registry = self._approval_callback_models()
+        binding = registry.get(self.category_code)
+        if not binding:
+            if self.category_id.code in registry or any(
+                self.category_id == self.env.ref(xmlid, raise_if_not_found=False)
+                for xmlid, _model in registry.values()
+            ):
+                raise UserError("Dokumen tidak cocok dengan proses workflow.")
+            return None
+        xmlid, model = binding
+        if (self.category_id != self.env.ref(xmlid, raise_if_not_found=False)
+                or self.category_id.code != self.category_code
+                or model != self.res_model or model != self.category_id.res_model):
+            raise UserError("Dokumen tidak cocok dengan proses workflow.")
+        target = self.env[model].sudo().browse(self.res_id).exists()
+        if not target:
+            raise UserError("Dokumen workflow tidak ditemukan.")
+        target.lock_for_update(allow_referencing=True)
+        if model == "sale.order":
+            target.order_line.lock_for_update(allow_referencing=True)
+        if target.company_id and target.company_id != self.company_id:
+            raise UserError("Perusahaan dokumen dan pengajuan harus sama.")
+        return target.with_company(self.company_id)
+
+    def _notify_target_record(self, status, target):
+        if target is not None:
+            target._on_approval_status_change(self, status)
 
 
 class FmcgApprovalRequestLine(models.Model):

@@ -188,7 +188,7 @@ class ApprovalRequest(models.Model):
 
     def _search_is_current_user_approver(self, operator, value):
         domain = super()._search_is_current_user_approver(operator, value)
-        if not domain:
+        if domain is NotImplemented or not domain:
             return domain
         ids = set(domain[0][2])
         for req in self.search([("category_code", "=", CODE), ("state", "=", "pending")]):
@@ -228,11 +228,11 @@ class ApprovalRequest(models.Model):
 
     def action_approve(self, notes="", expected_tier=None):
         self._check_correction_decision(expected_tier)
-        return super().action_approve(notes)
+        return super().action_approve(notes, expected_tier=expected_tier)
 
     def action_reject(self, notes="", expected_tier=None):
         self._check_correction_decision(expected_tier)
-        return super().action_reject(notes)
+        return super().action_reject(notes, expected_tier=expected_tier)
 
     def action_submit(self):
         if any(req.category_code == CODE for req in self):

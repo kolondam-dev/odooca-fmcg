@@ -4,6 +4,7 @@ import uuid
 from odoo.addons.id_dashboard_wms.models.delivery_cohort import local_day
 from datetime import datetime, timedelta
 from odoo import fields
+from odoo.exceptions import UserError
 
 if env.cr.dbname != 'ci_db':  # noqa: F821
     raise RuntimeError('Dashboard visual fixtures are restricted to disposable ci_db')
@@ -30,21 +31,43 @@ order = env['sale.order'].create({  # noqa: F821
     'order_line': [(0, 0, {'product_id': p.id, 'product_uom_qty': 5, 'price_unit': 100000,
                            'discount': 10}) for p in products],
 })
-director_group = env.ref('id_approval.group_fmcg_approval_director', raise_if_not_found=False)  # noqa: F821
-if director_group:
-    director = env['res.users'].with_context(no_reset_password=True).create({  # noqa: F821
-        'name': 'Dashboard QA Approver',
-        'login': f'dashboard-qa-approver-{uuid.uuid4()}',
-        'company_id': company.id,
-        'company_ids': [(6, 0, company.ids)],
-        'group_ids': [(6, 0, director_group.ids)],
-    })
-    requests = order.with_user(admin)._mobile_auto_request_approvals('Dashboard visual fixture')
-    for request in requests.with_user(director):
-        for _ in request.line_ids:
-            if request.state == 'pending':
-                request.action_approve()
-        assert request.state == 'approved'
+if 'fmcg.approval.request' in env:  # noqa: F821
+    seller = order.with_user(admin)
+    assert not seller.env.su and seller.user_id == seller.env.user
+    request = seller._mobile_auto_request_approvals('Dashboard visual fixture').with_user(admin).ensure_one()
+    assert request.requested_by == admin and request.company_id == company
+    assert request.category_code == 'tactical_discount' and request.line_ids
+    previous_tier = None
+    for line in request.line_ids.sorted('tier_sequence'):
+        tier = request.current_tier_sequence
+        assert request.state == line.state == 'pending' and line.tier_sequence == tier
+        actor = line.user_id
+        if not actor:
+            assert line.approver_type == 'group' and line.group_id
+            actor = env['res.users'].with_context(no_reset_password=True).create({  # noqa: F821
+                'name': f'Dashboard QA Tier {tier}',
+                'login': f'dashboard-qa-approver-{uuid.uuid4()}',
+                'company_id': company.id,
+                'company_ids': [(6, 0, company.ids)],
+                'group_ids': [(6, 0, line.group_id.ids)],
+            })
+            assert line.group_id in actor.group_ids
+        assert actor != request.requested_by and actor.company_id == company
+        decision = request.with_user(actor)
+        assert not decision.env.su and decision.is_current_user_approver
+        if previous_tier is not None:
+            try:
+                decision.action_approve(expected_tier=previous_tier)
+            except UserError as exc:
+                assert 'Tier persetujuan telah berubah' in str(exc)
+            else:
+                raise AssertionError('Stale approval advanced the visual fixture')
+            assert request.current_tier_sequence == tier and line.state == 'pending' and not line.actual_approver_id
+        decision.action_approve(expected_tier=tier)
+        assert line.state == 'approved' and line.actual_approver_id == actor
+        previous_tier = tier
+    assert request.state == seller.discount_approval_state == 'approved'
+    print(f'DASHBOARD_APPROVAL_TIERS={len(request.line_ids)}')
 order.action_confirm()
 order.date_order = datetime(2026, 7, 15, 3, 0)
 invoices = order._create_invoices()

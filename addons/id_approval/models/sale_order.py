@@ -8,6 +8,8 @@ import pytz
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
+from .approval_request import _atomic_workflow
+
 
 APPROVAL_WORK_TZ = "Asia/Makassar"  # hari/bulan kerja WITA, selaras PWA (WORK_TZ)
 
@@ -115,9 +117,12 @@ class SaleOrder(models.Model):
                     )
             order.below_hpp_summary = "\n".join(summary_items) if summary_items else ""
 
+    @_atomic_workflow
     def action_request_below_hpp_approval(self, reason=""):
         """Mengajukan persetujuan 2-line untuk harga jual di bawah HPP."""
         self.ensure_one()
+        if self.state not in ("draft", "sent"):
+            raise UserError("Pengajuan HPP hanya untuk penawaran terbuka.")
         if not self.has_below_hpp:
             raise UserError("Pesanan ini tidak memiliki produk yang dijual di bawah HPP.")
 
@@ -125,7 +130,7 @@ class SaleOrder(models.Model):
         if not category:
             raise UserError("Kategori persetujuan 'discount_below_hpp' tidak ditemukan.")
 
-        req = self.env["fmcg.approval.request"].create({
+        req = self.env["fmcg.approval.request"]._create_from_document(self, {
             "category_id": category.id,
             "res_model": "sale.order",
             "res_id": self.id,
@@ -154,6 +159,7 @@ class SaleOrder(models.Model):
             "target": "current",
         }
 
+    @_atomic_workflow
     def action_request_tactical_discount_approval(self, reason=""):
         """Mengajukan persetujuan diskon taktikal berjenjang."""
         self.ensure_one()
@@ -545,10 +551,11 @@ class SaleOrder(models.Model):
         return self.env["fmcg.approval.request"].sudo().search([
             ("res_model", "=", "sale.order"),
             ("res_id", "=", self.id),
-            ("category_id.code", "=", category_code),
+            ("category_code", "=", category_code),
             ("state", "in", ("draft", "pending")),
         ], limit=1)
 
+    @_atomic_workflow
     def _mobile_auto_request_approvals(self, discount_reason=""):
         """Membuat permintaan approval otomatis untuk SO dari aplikasi lapangan (BE-14).
 
@@ -622,6 +629,39 @@ class SaleOrder(models.Model):
                 order.action_request_credit_approval()
         return created
 
+    below_hpp_reapproval_required = fields.Boolean(compute="_compute_hpp_reapproval_required")
+
+    @api.depends("state", "below_hpp_approval_state", "has_below_hpp", "order_line.price_unit",
+                 "order_line.product_id", "order_line.product_uom_qty", "order_line.product_uom_id",
+                 "order_line.discount", "order_line.tax_ids", "partner_id", "user_id", "pricelist_id",
+                 "company_id", "currency_id", "tactical_analytic_account_id", "commercial_tactical_components")
+    def _compute_hpp_reapproval_required(self):
+        for order in self:
+            required = False
+            if (order._origin and order.state in ("draft", "sent") and order.has_below_hpp
+                    and order.below_hpp_approval_state in ("approved", "pending")):
+                try:
+                    order._origin._check_hpp_binding()
+                except UserError:
+                    required = True
+            order.below_hpp_reapproval_required = required
+
+    def _check_hpp_binding(self, decision=None):
+        """Check the latest non-cancelled native request, never reconstruct legacy evidence."""
+        self.ensure_one()
+        category = self.env.ref("id_approval.cat_discount_below_hpp")
+        request = self.env["fmcg.approval.request"].sudo().search([
+            ("res_model", "=", self._name), ("res_id", "=", self.id),
+            ("category_id", "=", category.id), ("state", "!=", "cancelled"),
+        ], order="id desc", limit=1)
+        if (not request or request.category_code != "discount_below_hpp"
+                or category.code != request.category_code or category.res_model != self._name
+                or request.company_id != self.company_id or request.state != self.below_hpp_approval_state
+                or (decision is not None and request != decision)
+                or not request.commercial_fingerprint):
+            raise UserError("Bukti persetujuan HPP tidak berlaku. Ajukan ulang persetujuan.")
+        self._check_commercial_approval_revision(request)
+
     def action_confirm(self):
         """Guard konfirmasi penjualan untuk harga < HPP dan diskon taktikal."""
         is_seed_load = self.env.su and (
@@ -640,6 +680,10 @@ class SaleOrder(models.Model):
                         f"Wajib mengajukan persetujuan berjenjang (Branch Manager hingga Pemilik/Direksi) "
                         f"sebelum diproses."
                     )
+                if order.has_below_hpp and order.state in ("draft", "sent"):
+                    order.lock_for_update(allow_referencing=True)
+                    order.order_line.lock_for_update(allow_referencing=True)
+                    order._check_hpp_binding()
                 # 2. Guard pengajuan diskon (taktikal) dan pemantauan promo resmi: SO tidak boleh
                 #    dikonfirmasi saat pengajuannya menunggu atau ditolak.
                 order._check_discount_requests_allow_confirm()
@@ -651,7 +695,7 @@ class SaleOrder(models.Model):
         return self.env["fmcg.approval.request"].sudo().search([
             ("res_model", "=", "sale.order"),
             ("res_id", "=", self.id),
-            ("category_id.code", "=", category_code),
+            ("category_code", "=", category_code),
             ("state", "!=", "cancelled"),
         ], order="id desc", limit=1)
 
@@ -722,6 +766,7 @@ class SaleOrder(models.Model):
             f"masih menunggu persetujuan."
         )
 
+    @_atomic_workflow
     def _create_promo_usage_request(self):
         """Membuat pengajuan pemantauan promo resmi (hingga Supervisor). Idempoten untuk yang berjalan."""
         self.ensure_one()
@@ -748,6 +793,7 @@ class SaleOrder(models.Model):
         )
         return req
 
+    @_atomic_workflow
     def action_request_promo_usage_approval(self):
         """Tombol: ajukan pemantauan promo resmi (hingga Supervisor)."""
         self.ensure_one()
