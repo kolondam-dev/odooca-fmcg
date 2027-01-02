@@ -1,3 +1,40 @@
+## 2027-01-02T14:47:30+07:00 — DEV-03A-SYNC-05 privat #217
+
+- [F] Integrasi 8f144c4 dan f76174c. Android serta workflow #217 identik. Addon dan fixture #242 dari main. Konflik terbatas pada HANDOFF dan log.
+- [BU] Uji persetujuan dan replay dicatat terpisah. CI publik dan perangkat belum diuji. Menunggu review Lead dan keputusan publikasi baru.
+
+## 2027-01-02 — Codex #242 visual — Dampak test SESUAIKAN
+
+- [F] scripts/ui/dashboard_fixture.py pada 2cf859f3 gagal di baris 46 karena aktor berulang tanpa tier. Fixture sekarang menolak tier lama dan memakai aktor sah per tier. Data diskon, invoice, finance dan WMS dipertahankan. Tidak ada pemanggilan keputusan lain di scripts, docs/ui atau workflow CI.
+- [F] Odoo disposable ci_db, tiga tier dan empat penanda fixture lulus. Browser native Sales, Monetary, WMS lulus. D1 terpisah tanpa Approval lulus 64 pemeriksaan. Trigger dashboard memilih odoo_install, odoo_ui, dashboard dan upgrade.
+- [BU] CI remote belum dijalankan. Chromium lokal berbeda dari runner CI.
+
+## 2027-01-02 — Codex #242 — Dampak test SESUAIKAN
+
+- [F] TestSalesProductivity.test_kpis_lpo_and_filters gagal pada 4585ebd8 karena Direktur mengulang keputusan tanpa tier. Fixture memakai Sales, aktor sesuai penugasan dan tier aktif. Tier lama harus ditolak tanpa mengubah keputusan. Nilai KPI dan guard produksi tetap.
+- [F] Odoo disposable dengan dan tanpa Approval lulus untuk KPI. Gabungan Dashboard Sales, Approval, HTTP dan Attendance 90 lulus. Trigger addons/id_dashboard_sales/tests/test_sales_productivity.py memilih odoo_install, odoo_ui, dashboard, upgrade.
+- [BU] CI remote dan browser pada kandidat ini belum dijalankan.
+
+## 2027-01-02 — Codex #226 — SESUAIKAN integrasi lokal
+
+- [F] Parent pertama r9 a0e240ae, kedua main 2fcadea4. Benturan hanya pada HANDOFF dan log. Blok kedua jalur dipertahankan dengan basis bersama satu kali.
+- [BU] Verifikasi native, review delta dan CI atas commit integrasi dilaporkan terpisah. Belum dipublikasikan.
+
+## 2027-01-02 — Codex #226 — SESUAIKAN
+
+- [F] Keputusan pemilik 1 Januari. Penawaran di bawah HPP memerlukan bukti revisi yang sah saat keputusan dan konfirmasi. Pengajuan ulang melalui alur asli, tanpa mengisi bukti lama. Tiga kasus upgrade gagal pada r8 dan lulus setelah perbaikan. Odoo 19 disposable 65 tes terpilih lulus.
+- [BU] Review independen, browser, CI lengkap dan integrasi dengan main sesudah 4ecb04d belum diuji.
+
+## 2027-01-01 — Codex #226 — TAMBAH
+
+- [F] Empat regresi cakupan aktor, inbox dan target pada r7. Odoo disposable 60 lulus, empat kontrol mutasi gagal sesuai harapan. Runtime tidak berubah.
+- [BU] Konkurensi belum menjadi tes repository. CI lengkap dan review delta tes masih diperlukan.
+
+## 2027-01-01 — Codex #226 — SESUAIKAN
+
+- [F] Pemulihan parsial dari patch pada 4ecb04d. Kode kategori disimpan saat dipilih, callback terdaftar diperiksa sebelum keputusan. Trigger dan keputusan memakai savepoint. Uji disposable 56 lulus termasuk HTTP. Dua kontrol tanpa savepoint gagal sesuai harapan. Dua transaksi menguji konflik submit dan keputusan.
+- [BU] Review independen dan CI lengkap belum dilakukan. Kandidat lama tidak tersedia.
+
 ## 2027-01-02T01:31:38+07:00 — DEV-03A-SYNC-04 privat #217
 
 - [F] Integrasi 0de57e3 dan 2fcadea. Android dan workflow #217 tetap identik. Semua addon termasuk D2 dan tes #239 mengikuti main. Riwayat log dan HANDOFF kedua sisi dipertahankan.
