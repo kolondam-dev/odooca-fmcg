@@ -1054,3 +1054,8 @@
 [2027-01-02T08:39:13+07:00] [INFO] Fixture visual #242
 - RED berulang tanpa tier, PASS tiga tier eksplisit dan visual lokal. D1 tanpa perubahan.
 - Task managed by codex agent at 2027-01-02T08:39:13+07:00
+
+[2027-01-02T15:00:42+07:00] [INFO] #238 B05/B09 guard format order dan parent checkout lokal
+- HTTPS disposable red 24 vs 66, green 17x2 tanpa mutasi ID, replay dan kontrol checkout. Native awal kurang dashboard, setelah dipasang 114/114, akhir 33/33.
+- PWA 583/583, tsc, Ruff, manifest, seed 43 dan verifier lulus. Android, UAT fisik, CI remote dan review independen belum. Tidak publish.
+- Task managed by codex agent at 2027-01-02T15:00:42+07:00

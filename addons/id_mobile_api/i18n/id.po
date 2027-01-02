@@ -183,3 +183,23 @@ msgstr "Kantor pada penugasan tidak aktif."
 #: code:addons/id_mobile_api/models/mobile_workday.py:0
 msgid "Today's assignment is inactive; contact your supervisor."
 msgstr "Penugasan hari ini tidak aktif; hubungi supervisor Anda."
+
+#. module: id_mobile_api
+#: code:addons/id_mobile_api/models/mobile_command.py:0
+msgid "Unsupported order pricing format. The order was not processed."
+msgstr "Format harga order tidak didukung. Order belum diproses."
+
+#. module: id_mobile_api
+#: code:addons/id_mobile_api/models/mobile_command.py:0
+msgid "Unsupported order line format. Specify one quantity and unit per line."
+msgstr "Format baris order tidak didukung. Gunakan qty dan uom tunggal."
+
+#. module: id_mobile_api
+#: code:addons/id_mobile_api/models/mobile_command.py:0
+msgid "The linked order has no official result for this visit."
+msgstr "Referensi order belum memiliki hasil resmi untuk kunjungan ini."
+
+#. module: id_mobile_api
+#: code:addons/id_mobile_api/models/mobile_command.py:0
+msgid "Linked orders require a visit ID."
+msgstr "Referensi order memerlukan ID kunjungan."

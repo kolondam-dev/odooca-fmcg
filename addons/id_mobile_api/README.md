@@ -90,3 +90,32 @@ foto/GPS dengan native CSRF, server geofence dan source/derivative privat tersed
 untuk staging. Ini tidak menambah business command. Detail dan batas acceptance
 terkini: [EVIDENCE.md](EVIDENCE.md); bagian read-only di atas menjelaskan dua route
 GET tahap2 dan tetap berlaku bagi user yang hanya memiliki role baca.
+
+## Kontrak sementara order dan checkout (#238, B05/B09)
+
+GET `/api/v1/sync/snapshot` mengirim `features.order_pricing_v2=false` di luar
+digest katalog. Ketiadaan flag juga berarti mati. `catalog_version=2` dan
+preview approval BE-18 tidak memberi izin pricing v2.
+
+- POST `/api/v1/sync/commands` untuk `sales.order.submit` baru menerima format
+  lama dengan `pricing_version` absen atau angka bulat 1, satu `qty` dan `uom`
+  eksplisit per baris. Kehadiran `tiers`, `discounts` per baris, atau
+  `footer_discounts` menolak seluruh order, termasuk format campuran.
+  Pada scope dan snapshot sah, format tak didukung menghasilkan HTTP 422
+  berisi error saja. Tidak ada SO atau receipt bisnis baru. Server tetap
+  berwenang atas harga, kredit dan approval. Jangan konversi otomatis ke v1.
+- Setelah otorisasi, UUID yang sudah tercatat untuk aktor yang sama diperiksa
+  terhadap company, tipe dan fingerprint sebelum validasi order baru.
+  Replay persis mengembalikan hasil historis, termasuk yang perlu direkonsiliasi.
+  Konflik menghasilkan 409. Replay tidak menghitung ulang atau memperbaiki SO.
+- Untuk `sales.visit.check_out` dengan `order_uuids` terisi, setiap induk
+  harus berupa receipt resmi order milik aktor dan company yang sama,
+  dengan outlet, visit_uuid, work_session_id dan tanggal WITA sesuai check-in.
+  Status accepted, needs_approval dan rejected resmi memenuhi dependensi.
+  Daftar kosong atau absen tetap mengikuti validasi kunjungan lama.
+- Klien harus mempertahankan UUID, payload dan bukti saat 422 tanpa receipt,
+  menunjukkan penolakan transport dan menahan checkout terkait, termasuk
+  sesudah retry atau restart. Jangan membuat receipt dari kode HTTP.
+  Uji juga UUID asing, konteks berbeda, dan rejected resmi yang cocok.
+  Aktifkan v2 hanya sesudah verifikasi server atas konversi satuan, kuantitas,
+  harga, diskon, promo, stok, kredit dan approval kumulatif.
