@@ -1059,3 +1059,17 @@
 - Parent pertama 035e7229f456bb6e4c2ca2f5a1ba95e53ec26d37 dan kedua 4ecb04d6d85d56718896942fc30eead2ec55196b. Rekonsiliasi HANDOFF dan log tanpa mengganti riwayat.
 - Run 52839291075 hanya membuktikan parent pertama. Jalur ledger dan manifest pengiriman berubah di main. Perlu bukti gabungan dan keputusan baru sebelum Ready.
 - Task managed by codex agent at 2026-12-31T14:37:53+07:00
+
+[2027-01-01T08:23:22+07:00] [INFO] D2 native satu perusahaan
+- TAMBAH tes WITA, ACL, scope beku, DO dan invoice. RED 4, instalasi 16/16, upgrade 34/34, Chromium desktop dan tablet lulus. Lokal saja.
+- Task managed by codex agent at 2027-01-01T08:23:22+07:00
+
+[2027-01-01T08:37:04+07:00] [INFO] Regresi rekap absensi native e8224c6
+- TAMBAH tes penyebut cuti, lokasi efektif dan checkout otomatis. Odoo disposable 17/17, enam kegagalan kontrol negatif. Review independen lulus untuk cakupan tes.
+- Tanpa perubahan kebijakan, runtime, seed atau klien. #230 terpisah.
+- Task managed by codex agent at 2027-01-01T08:37:04+07:00
+
+[2027-01-02T01:31:38+07:00] [INFO] DEV-03A-SYNC-04 privat #217 setelah #240
+- Parent 0de57e3db4e43e1e158076ba5ea8846785d95b39 dan 2fcadea472b41d6d196fe713da38daa61dc6f141. Konflik log dan HANDOFF disatukan tanpa mengganti histori.
+- Android identik #217. Addon mengikuti main. Bukti uji terpisah, publikasi dan Ready HOLD.
+- Task managed by codex agent at 2027-01-02T01:31:38+07:00

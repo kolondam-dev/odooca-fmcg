@@ -123,17 +123,22 @@ class SalesProductivity(models.AbstractModel):
         previous = self._compute(mode, previous_anchor, salesman_ids, channel_ids, light=True)
         data["previous"] = previous["total"]
         data["previous_period"] = previous["period"]
-        current = set(data.pop("outlet_keys"))
-        prior = set(previous.get("outlet_keys", []))
-        data["outlet_activity"] = {"current": len(current), "previous": len(prior),
-            "retained": len(current & prior), "entered": len(current - prior), "exited": len(prior - current),
-            "retention": _ratio(len(current & prior), len(prior))}
+        data["outlet_activity"] = self._outlet_activity(data.pop("outlet_keys"), previous["outlet_keys"])
         data["distribution"] = self.env["id.sales.assortment.scope"]._distribution(
             data["period"], bool(salesman_ids or channel_ids))
         data["order_margin"] = self.env["id.sales.order.margin"]._for_orders(data["domains"]["orders"])
         data["segment_targets"] = self._segment_targets(data["period"], data.pop("segment_amounts"),
                                                         salesman_ids or [], channel_ids or [])
         return data
+
+    @api.model
+    def _outlet_activity(self, current, prior):
+        current, prior = set(current), set(prior)
+        return {
+            "current": len(current), "previous": len(prior),
+            "retained": len(current & prior), "entered": len(current - prior), "exited": len(prior - current),
+            "retention": _ratio(len(current & prior), len(prior)),
+        }
 
     @api.model
     def _compute(self, mode, anchor, salesman_ids, channel_ids, light=False):

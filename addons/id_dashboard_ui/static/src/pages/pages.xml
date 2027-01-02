@@ -94,6 +94,8 @@
   <t t-name="id_dashboard_ui.D2">
     <div style="font-family:Inter,system-ui,sans-serif;background:var(--tint);max-width:1440px;margin:0 auto;min-height:100%;font-size:13px;color:#12223f" class="id-dash-page id-dash--d2">
       <DashHeader title="&quot;Outlet &amp; SKU Penetration&quot;" sub="v.sub" role="v.role" sync="v.sync"/>
+      <t t-if="props.slots and props.slots.default" t-slot="default"/>
+      <t t-else="">
       <ApprovedControls options="v.controlOptions" onApply="props.onApply"/><main style="padding:14px 24px;display:flex;flex-direction:column;gap:12px" class="id-dash-main">
         <div class="id-dash-kpis" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px">
           <t t-foreach="v.kpis" t-as="k" t-key="k_index">
@@ -180,6 +182,7 @@
           </t>
         </div>
       </main>
+      </t>
     </div>
   </t>
   <t t-name="id_dashboard_ui.D3">

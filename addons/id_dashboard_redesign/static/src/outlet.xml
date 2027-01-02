@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+  <t t-name="id_dashboard_redesign.OutletActivity">
+    <div class="o_action id-dash-action id-dash-host" t-att-aria-busy="state.loading">
+      <D2 data="header">
+        <main class="id-dash-main p-3">
+          <form class="d-flex align-items-end gap-2 flex-wrap mb-3" t-on-submit.prevent="load">
+            <label>Period
+              <select class="form-select" t-model="state.mode" t-att-disabled="state.loading">
+                <option value="day">Day</option><option value="week">Week</option><option value="month">Month</option>
+              </select>
+            </label>
+            <label>Date in period
+              <input class="form-control" type="date" required="required" t-model="state.anchor" t-att-disabled="state.loading"/>
+            </label>
+            <button class="btn btn-primary" type="submit" t-att-disabled="state.loading">Apply</button>
+          </form>
+          <p t-if="state.loading" role="status">Loading dashboard…</p>
+          <div t-if="state.error" class="alert alert-danger" role="alert" t-out="state.error"/>
+          <t t-if="state.data">
+            <t t-set="d" t-value="state.data"/>
+            <p>Confirmed sales orders only · Previous period starts <t t-out="d.previous_start"/> WITA</p>
+            <div class="row g-2 mb-3">
+              <div class="col-6 col-md-4 col-xl-2" t-foreach="metrics" t-as="metric" t-key="metric_index">
+                <div class="id-dash-card p-3">
+                  <span t-out="metric[0]"/><strong class="d-block fs-3" t-out="metric[1]"/>
+                </div>
+              </div>
+            </div>
+            <section class="id-dash-card p-3">
+              <h2 class="fs-5">SKU distribution</h2>
+              <p>Numeric uses eligible outlets. Weights use positive net order turnover excluding tax across all products at each eligible outlet. A dash means no denominator.</p>
+              <div t-if="d.distribution.available" class="table-responsive">
+                <table class="table table-hover">
+                  <thead><tr><th>Published scope</th><th>SKU</th><th>Selling / eligible</th><th>Numeric</th><th>Weighted</th></tr></thead>
+                  <tbody>
+                    <tr t-foreach="d.distribution.rows" t-as="row" t-key="row.key">
+                      <td t-out="row.scope"/><td t-out="row.sku"/>
+                      <td><button type="button" class="btn btn-link p-0" t-att-disabled="!row.selling"
+                        t-on-click="() => this.openBuyers(row)" title="View buying outlets">
+                        <t t-out="row.selling"/> / <t t-out="row.eligible"/>
+                      </button></td>
+                      <td t-out="percent(row.numeric)"/><td t-out="percent(row.weighted)"/>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p t-elif="!d.manager">Distribution requires the Sales Manager role.</p>
+              <p t-else="">No complete published scope is available for this period.</p>
+            </section>
+          </t>
+        </main>
+      </D2>
+    </div>
+  </t>
+</templates>
