@@ -48,24 +48,48 @@ class TestSalesProductivity(TransactionCase):
             "order_line": [(0, 0, {"product_id": p.id, "product_uom_qty": qty, "price_unit": 1000.0,
                                    "discount": discount, "tax_ids": [(5, 0, 0)]}) for p in products],
         })
-        director_group = self.env.ref("id_approval.group_fmcg_approval_director", raise_if_not_found=False)
-        if discount and director_group:
-            director = self.env["res.users"].with_context(no_reset_password=True).create({
-                "name": "Dashboard Fixture Approver",
-                "login": f"dash_approver_{uuid.uuid4()}",
-                "company_id": order.company_id.id,
-                "company_ids": [(6, 0, order.company_id.ids)],
-                "group_ids": [(6, 0, director_group.ids)],
-            })
-            requests = order.with_user(user)._mobile_auto_request_approvals()
-            for request in requests.with_user(director):
-                for _ in request.line_ids:
-                    if request.state == "pending":
-                        request.action_approve()
-                self.assertEqual(request.state, "approved")
+        if discount and "fmcg.approval.request" in self.env:
+            self._approve_discount(order.with_user(user))
         order.action_confirm()
         order.date_order = day
         return order
+
+    def _approve_discount(self, order):
+        self.assertFalse(order.env.su)
+        request = order._mobile_auto_request_approvals().with_user(order.env.user).ensure_one()
+        self.assertEqual(request.requested_by, order.env.user)
+        self.assertEqual(request.category_code, "tactical_discount")
+        self.assertEqual(request.company_id, order.company_id)
+        previous_tier = None
+        for line in request.line_ids.sorted("tier_sequence"):
+            tier = request.current_tier_sequence
+            self.assertEqual((request.state, line.state, line.tier_sequence), ("pending", "pending", tier))
+            actor = line.user_id
+            if not actor:
+                self.assertEqual(line.approver_type, "group")
+                actor = self.env["res.users"].with_context(no_reset_password=True).create({
+                    "name": f"Dashboard Tier {tier}",
+                    "login": f"dash_approver_{uuid.uuid4()}",
+                    "company_id": order.company_id.id,
+                    "company_ids": [(6, 0, order.company_id.ids)],
+                    "group_ids": [(6, 0, line.group_id.ensure_one().ids)],
+                })
+                self.assertIn(line.group_id, actor.group_ids)
+            self.assertNotEqual(actor, request.requested_by)
+            self.assertEqual(actor.company_id, order.company_id)
+            decision = request.with_user(actor)
+            self.assertFalse(decision.env.su)
+            self.assertTrue(decision.is_current_user_approver)
+            if previous_tier is not None:
+                with self.assertRaisesRegex(UserError, "Tier persetujuan telah berubah"):
+                    decision.action_approve(expected_tier=previous_tier)
+                self.assertEqual((request.current_tier_sequence, line.state), (tier, "pending"))
+                self.assertFalse(line.actual_approver_id)
+            decision.action_approve(expected_tier=tier)
+            self.assertEqual((line.state, line.actual_approver_id), ("approved", actor))
+            previous_tier = tier
+        self.assertEqual(request.state, "approved")
+        self.assertEqual(order.discount_approval_state, "approved")
 
     def _service(self, user=None):
         return self.env["id.sales.productivity"].with_user(user or self.manager)

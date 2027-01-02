@@ -1,3 +1,9 @@
+## 2027-01-02 — Codex #242 — Dampak test SESUAIKAN
+
+- [F] TestSalesProductivity.test_kpis_lpo_and_filters gagal pada 4585ebd8 karena Direktur mengulang keputusan tanpa tier. Fixture memakai Sales, aktor sesuai penugasan dan tier aktif. Tier lama harus ditolak tanpa mengubah keputusan. Nilai KPI dan guard produksi tetap.
+- [F] Odoo disposable dengan dan tanpa Approval lulus untuk KPI. Gabungan Dashboard Sales, Approval, HTTP dan Attendance 90 lulus. Trigger addons/id_dashboard_sales/tests/test_sales_productivity.py memilih odoo_install, odoo_ui, dashboard, upgrade.
+- [BU] CI remote dan browser pada kandidat ini belum dijalankan.
+
 ## 2027-01-02 — Codex #226 — SESUAIKAN integrasi lokal
 
 - [F] Parent pertama r9 a0e240ae, kedua main 2fcadea4. Benturan hanya pada HANDOFF dan log. Blok kedua jalur dipertahankan dengan basis bersama satu kali.
