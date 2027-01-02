@@ -1,3 +1,9 @@
+## 2027-01-02 — Codex #242 visual — Dampak test SESUAIKAN
+
+- [F] scripts/ui/dashboard_fixture.py pada 2cf859f3 gagal di baris 46 karena aktor berulang tanpa tier. Fixture sekarang menolak tier lama dan memakai aktor sah per tier. Data diskon, invoice, finance dan WMS dipertahankan. Tidak ada pemanggilan keputusan lain di scripts, docs/ui atau workflow CI.
+- [F] Odoo disposable ci_db, tiga tier dan empat penanda fixture lulus. Browser native Sales, Monetary, WMS lulus. D1 terpisah tanpa Approval lulus 64 pemeriksaan. Trigger dashboard memilih odoo_install, odoo_ui, dashboard dan upgrade.
+- [BU] CI remote belum dijalankan. Chromium lokal berbeda dari runner CI.
+
 ## 2027-01-02 — Codex #242 — Dampak test SESUAIKAN
 
 - [F] TestSalesProductivity.test_kpis_lpo_and_filters gagal pada 4585ebd8 karena Direktur mengulang keputusan tanpa tier. Fixture memakai Sales, aktor sesuai penugasan dan tier aktif. Tier lama harus ditolak tanpa mengubah keputusan. Nilai KPI dan guard produksi tetap.

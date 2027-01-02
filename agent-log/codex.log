@@ -1050,3 +1050,7 @@
 [2027-01-02T08:05:53+07:00] [INFO] Fixture KPI #242
 - RED guard tier pada 4585ebd8. Perbaikan khusus test Sales, KPI lulus dengan dan tanpa Approval.
 - Task managed by codex agent at 2027-01-02T08:05:53+07:00
+
+[2027-01-02T08:39:13+07:00] [INFO] Fixture visual #242
+- RED berulang tanpa tier, PASS tiga tier eksplisit dan visual lokal. D1 tanpa perubahan.
+- Task managed by codex agent at 2027-01-02T08:39:13+07:00
