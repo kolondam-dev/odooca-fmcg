@@ -36,11 +36,13 @@
                             string="Setujui (Approve)"
                             type="object"
                             class="btn-success"
+                            context="{'approval_expected_tier': current_tier_sequence}"
                             invisible="not is_current_user_approver"/>
                     <button name="action_reject"
                             string="Tolak (Reject)"
                             type="object"
                             class="btn-danger"
+                            context="{'approval_expected_tier': current_tier_sequence}"
                             invisible="not is_current_user_approver"/>
                     <button name="action_cancel"
                             string="Batalkan"

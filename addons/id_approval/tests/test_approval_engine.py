@@ -1,6 +1,8 @@
+from unittest.mock import patch
+
 from odoo import fields
 from odoo.exceptions import AccessError, UserError
-from odoo.tests.common import TransactionCase, tagged
+from odoo.tests.common import HttpCase, TransactionCase, tagged
 from odoo.tools.safe_eval import safe_eval
 
 
@@ -786,6 +788,32 @@ class TestApprovalEngine(TransactionCase):
         with self.assertRaises(AccessError):
             req.line_ids[0].with_user(self.user_mgr).write({"state": "rejected"})
 
+    def test_unregistered_code_does_not_dispatch_product_callback(self):
+        product = self.env["product.template"].create({"name": "SKU standalone", "sale_ok": False})
+        category = self.env["fmcg.approval.category"].create({
+            "name": "Standalone", "code": "standalone_fixture", "res_model": product._name,
+        })
+        self.env.ref("id_approval.rule_new_sku_tier1").copy({"category_id": category.id})
+        request = self.env["fmcg.approval.request"].create({
+            "category_id": category.id, "res_model": product._name, "res_id": product.id,
+            "reference_document": product.name, "reason": "Test callback registration",
+        })
+        request.action_submit()
+        with patch.object(type(product), "_on_approval_status_change") as callback:
+            request.with_user(self.user_mgr).action_reject(notes="Test")
+            callback.assert_not_called()
+        self.assertEqual(request.state, "rejected")
+
+    def test_registered_callback_rejects_mismatched_configuration(self):
+        product = self.env["product.template"].create({"name": "SKU mismatch", "sale_ok": False})
+        action = product.action_request_new_sku_approval(reason="Test callback configuration")
+        request = self.env["fmcg.approval.request"].browse(action["res_id"])
+        request.category_id.res_model = "res.partner"
+        with self.assertRaisesRegex(UserError, "Dokumen tidak cocok"):
+            request.with_user(self.user_mgr).action_approve(notes="Test")
+        self.assertEqual(request.state, "pending")
+        self.assertFalse(product.sale_ok)
+
     def test_05_rejection_workflow(self):
         """Penolakan pengajuan langsung membatalkan alur dan mengubah status ke rejected."""
         prod_tmpl = self.env["product.template"].create({
@@ -867,3 +895,360 @@ class TestApprovalEngine(TransactionCase):
         self.assertEqual(category._applicable_tier_rules(False, 0, 99), [])
         self.assertEqual(category._applicable_tier_rules(False, 0, 500), [low])
         self.assertEqual(category._applicable_tier_rules(False, 0, 501), [high])
+
+    def _pending_sku(self):
+        product = self.env["product.template"].create({
+            "name": "Review SKU", "sale_ok": False, "fmcg_approval_state": "draft",
+        })
+        action = product.action_request_new_sku_approval(reason="Review")
+        return self.env["fmcg.approval.request"].browse(action["res_id"]), product
+
+    def _snapshot(self, req, prod):
+        self.env.cr.flush()
+        self.env.invalidate_all()
+        return (req.state, req.current_tier_sequence, req.category_code,
+                [(line.id, line.state, line.actual_approver_id.id, line.action_date, line.notes)
+                 for line in req.line_ids],
+                req.message_ids.ids, prod.message_ids.ids, prod.sale_ok, prod.fmcg_approval_state,
+                (req.message_ids | prod.message_ids).tracking_value_ids.ids)
+
+    def test_cosmetic_name_keeps_callback(self):
+        req, prod = self._pending_sku()
+        req.category_id.name = "SKU Review"
+        req.with_user(self.user_mgr).action_approve(notes="Accepted")
+        self.assertEqual((req.state, prod.fmcg_approval_state, prod.sale_ok), ("approved", "active", True))
+        self.assertEqual(req.line_ids.actual_approver_id, self.user_mgr)
+        self.assertEqual(req.line_ids.notes, "Accepted")
+        self.assertTrue(req.line_ids.action_date)
+        self.assertEqual(req.line_ids.tier_sequence, 1)
+
+    def test_registered_code_mutation_fails_closed(self):
+        req, prod = self._pending_sku()
+        before = self._snapshot(req, prod)
+        req.category_id.code = "renamed_sku"
+        for decision in ("action_approve", "action_reject"):
+            with self.assertRaisesRegex(UserError, "Dokumen tidak cocok"):
+                getattr(req.with_user(self.user_mgr), decision)()
+            self.assertEqual(self._snapshot(req, prod), before)
+        req.category_id.code = "new_sku"
+        req.with_user(self.user_mgr).action_approve()
+        self.assertTrue(prod.sale_ok)
+        req.category_id.code = "renamed_again"
+        self.assertEqual(self._snapshot(req, prod)[2], "new_sku")
+
+    def test_source_rollback_after_chatter(self):
+        prod = self.env["product.template"].create({
+            "name": "Source SKU", "sale_ok": False, "fmcg_approval_state": "draft",
+        })
+        self.env.cr.flush()
+        messages = prod.message_ids.ids
+        original = type(prod).message_post
+        seen = []
+
+        def interrupt(target, **kwargs):
+            result = original(target, **kwargs)
+            if target == prod and target.fmcg_approval_state == "pending":
+                target.env.cr.flush()
+                req = self.env["fmcg.approval.request"].search([
+                    ("res_model", "=", prod._name), ("res_id", "=", prod.id),
+                ]).ensure_one()
+                seen.append((req.id, req.line_ids.ensure_one().id, result.id, req.message_ids.ids))
+                raise UserError("Interrupted after source chatter")
+            return result
+
+        with patch.object(type(prod), "message_post", interrupt):
+            with self.assertRaisesRegex(UserError, "Interrupted after source chatter"):
+                prod.action_request_new_sku_approval(reason="Atomic source")
+        self.env.cr.flush()
+        self.env.invalidate_all()
+        self.assertEqual(len(seen), 1)
+        rid, lid, mid, history = seen[0]
+        self.assertTrue(history)
+        self.assertFalse(self.env["fmcg.approval.request"].browse(rid).exists())
+        self.assertFalse(self.env["fmcg.approval.request.line"].browse(lid).exists())
+        self.assertFalse(self.env["mail.message"].browse([mid, *history]).exists())
+        self.assertEqual(prod.message_ids.ids, messages)
+        self.assertEqual(prod.fmcg_approval_state, "draft")
+        self.assertFalse(prod.sale_ok)
+
+    def test_callback_rollback_after_real_write(self):
+        req, prod = self._pending_sku()
+        before = self._snapshot(req, prod)
+        original = type(prod)._on_approval_status_change
+        calls = []
+
+        def interrupt(target, request, status):
+            original(target, request, status)
+            target.env.cr.flush()
+            calls.append((target.fmcg_approval_state, request.line_ids.actual_approver_id.id))
+            if len(calls) <= 2:
+                raise UserError("After target write")
+
+        actor = req.with_user(self.user_mgr)
+        with patch.object(type(prod), "_on_approval_status_change", interrupt):
+            for decide in (actor.action_approve, actor.action_reject):
+                with self.assertRaisesRegex(UserError, "After target write"):
+                    decide(notes="Interrupted")
+                self.assertEqual(self._snapshot(req, prod), before)
+            actor.action_approve(notes="Retry")
+            after = self._snapshot(req, prod)
+            with self.assertRaises(UserError):
+                actor.action_approve()
+            self.assertEqual(self._snapshot(req, prod), after)
+        self.assertEqual(calls, [(s, self.user_mgr.id) for s in ("active", "rejected", "active")])
+        self.assertEqual(req.line_ids.notes, "Retry")
+        self.assertTrue(prod.sale_ok)
+
+    def test_changed_credit_limit_cannot_consume_old_decision(self):
+        action = self.partner_tempo.action_request_credit_limit_approval(reason="Limit")
+        req = self.env["fmcg.approval.request"].browse(action["res_id"])
+        req.with_user(self.user_spv).action_approve()
+        self.partner_tempo.credit_limit += 100000
+        with self.assertRaisesRegex(UserError, "Plafon"):
+            req.with_user(self.user_mgr).action_approve()
+        self.assertEqual(req.state, "pending")
+        self.assertFalse(req.line_ids[1].actual_approver_id)
+
+    def _hpp_history(self, req, order):
+        self.env.cr.flush()
+        self.env.invalidate_all()
+        return (
+            req.state, req.current_tier_sequence, req.commercial_fingerprint, req.message_ids.ids,
+            [(line.id, line.state, line.actual_approver_id.id, line.action_date, line.notes)
+             for line in req.line_ids],
+            order.state, order.below_hpp_approval_state, order.message_ids.ids, order.invoice_ids.ids,
+            (req.message_ids | order.message_ids).tracking_value_ids.ids,
+        )
+
+    def _exercise_hpp_reapproval(self, *, legacy, pending, edit=True):
+        sales = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Sales fixture", "login": "hpp_sales_fixture",
+            "group_ids": [fields.Command.set(self.env.ref("sales_team.group_sale_salesman_all_leads").ids)],
+        })
+        order = self._tactical_order(discount=0)
+        order.order_line.price_unit = 8000
+        seller = order.with_user(sales)
+        self.assertFalse(seller.env.su)
+
+        def submit():
+            action = seller.action_request_below_hpp_approval(reason="Revision")
+            return self.env["fmcg.approval.request"].browse(action["res_id"])
+
+        req = submit()
+        req.with_user(self.user_mgr).action_approve()
+        if not pending:
+            req.with_user(self.user_dir).action_approve()
+        if legacy:
+            # Main did not capture HPP fingerprints. Simulate its stored value.
+            req.sudo().commercial_fingerprint = False
+        if edit:
+            order.order_line.price_unit = 7000
+        before = self._hpp_history(req, order)
+        decide = req.with_user(self.user_dir).action_approve
+        with self.assertRaisesRegex(UserError, "Ajukan ulang"):
+            (decide if pending else seller.action_confirm)()
+        self.assertEqual(self._hpp_history(req, order), before)
+        self.assertTrue(seller.below_hpp_reapproval_required)
+        fresh = submit()
+        self.assertNotEqual(req, fresh)
+        self.assertEqual(fresh.commercial_fingerprint, order._commercial_approval_fingerprint())
+        self.assertFalse(seller.below_hpp_reapproval_required)
+        fresh.with_user(self.user_mgr).action_approve()
+        with self.assertRaisesRegex(UserError, "DI BAWAH HPP"):
+            seller.action_confirm()
+        fresh.with_user(self.user_dir).action_approve()
+        self.assertEqual(fresh.line_ids.actual_approver_id.ids, [self.user_mgr.id, self.user_dir.id])
+        seller.action_confirm()
+        self.assertEqual(order.state, "sale")
+        completed = self._hpp_history(fresh, order)
+        with self.assertRaises(UserError):
+            fresh.with_user(self.user_dir).action_approve()
+        with self.assertRaises(UserError):
+            submit()
+        self.assertEqual(self._hpp_history(fresh, order), completed)
+        self.assertEqual(self._hpp_history(req, order)[:5], before[:5])
+
+    def test_hpp_legacy_pending_edit(self):
+        self._exercise_hpp_reapproval(legacy=True, pending=True)
+
+    def test_hpp_legacy_approved_edit(self):
+        self._exercise_hpp_reapproval(legacy=True, pending=False)
+
+    def test_hpp_approved_edit(self):
+        self._exercise_hpp_reapproval(legacy=False, pending=False)
+
+    def test_hpp_legacy_missing_even_without_edit(self):
+        self._exercise_hpp_reapproval(legacy=True, pending=False, edit=False)
+
+    def test_hpp_approved_code_drift(self):
+        order = self._tactical_order(discount=0)
+        order.order_line.price_unit = 8000
+        action = order.action_request_below_hpp_approval(reason="Binding")
+        req = self.env["fmcg.approval.request"].browse(action["res_id"])
+        req.with_user(self.user_mgr).action_approve()
+        req.with_user(self.user_dir).action_approve()
+        req.category_id.code = "ambiguous_hpp"
+        before = self._hpp_history(req, order)
+        with self.assertRaisesRegex(UserError, "Ajukan ulang"):
+            order.action_confirm()
+        self.assertEqual(self._hpp_history(req, order), before)
+
+    def test_changed_below_hpp_order_cannot_consume_old_decision(self):
+        order = self._tactical_order(discount=0)
+        order.order_line.price_unit = 8000
+        action = order.action_request_below_hpp_approval(reason="Below HPP")
+        req = self.env["fmcg.approval.request"].browse(action["res_id"])
+        order.order_line.price_unit = 7000
+        with self.assertRaisesRegex(UserError, "Komposisi"):
+            req.with_user(self.user_mgr).action_approve()
+        self.assertEqual(req.current_tier_sequence, 1)
+        self.assertFalse(req.line_ids.actual_approver_id)
+
+    def test_duplicate_cannot_advance_next_tier(self):
+        self.env.ref("id_approval.rule_new_sku_tier1").copy({"tier_sequence": 2, "name": "Second"})
+        req, product = self._pending_sku()
+        actor = req.with_user(self.user_mgr)
+        actor.action_approve(expected_tier=1)
+        before = self._snapshot(req, product)
+        self.assertEqual(before[:2], ("pending", 2))
+        for tier in (None, 1, True, "2"):
+            with self.assertRaisesRegex(UserError, "Muat ulang"):
+                actor.action_approve(expected_tier=tier)
+            self.assertEqual(self._snapshot(req, product), before)
+        actor.action_approve(expected_tier=2)
+        self.assertTrue(product.sale_ok)
+        self.assertEqual(req.line_ids.mapped("state"), ["approved", "approved"])
+
+    def _check_inbox(self, req, actor, eligible):
+        item = req.with_user(actor)
+        self.assertEqual(item.is_current_user_approver, eligible)
+        for value in (True, False):
+            found = item.search([("id", "=", req.id), ("is_current_user_approver", "=", value)])
+            self.assertEqual(bool(found), value == eligible)
+
+    def _deny_decisions(self, req, product, actor):
+        before = self._snapshot(req, product)
+        for method in ("action_approve", "action_reject"):
+            with self.assertRaises(AccessError):
+                getattr(req.with_user(actor), method)()
+            self.assertEqual(self._snapshot(req, product), before)
+
+    def test_assigned_direct_group_and_company_scope(self):
+        self.env.ref("id_approval.cat_new_sku").assigned_tiers_only = True
+        req, product = self._pending_sku()
+        self.assertEqual(req.line_ids.group_id, self.grp_mgr)
+        self.assertIn(self.grp_mgr, self.user_dir.all_group_ids)
+        self.assertNotIn(self.grp_mgr, self.user_dir.group_ids)
+        self._check_inbox(req, self.user_dir, False)
+        self._deny_decisions(req, product, self.user_dir)
+        other = self.env["res.company"].create({"name": "Other approval company"})
+        outsider = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Other manager", "login": "other_company_mgr", "company_id": other.id,
+            "company_ids": [fields.Command.set(other.ids)], "group_ids": [fields.Command.set(self.grp_mgr.ids)],
+        })
+        self.assertIn(self.grp_mgr, outsider.group_ids)
+        self.assertFalse(req.with_user(outsider).search([("id", "=", req.id)]))
+        self._deny_decisions(req, product, outsider)
+        self._check_inbox(req, self.user_mgr, True)
+        req.with_user(self.user_mgr).action_approve()
+        self.assertEqual(req.line_ids.actual_approver_id, self.user_mgr)
+        self.assertTrue(product.sale_ok)
+        self._check_inbox(req, self.user_mgr, False)
+
+    def test_registered_requester_cannot_decide(self):
+        self.user_dir.group_ids = [fields.Command.link(self.grp_mgr.id)]
+        for strict in (False, True):
+            self.env.ref("id_approval.cat_new_sku").assigned_tiers_only = strict
+            product = self.env["product.template"].create({"name": "Self review", "sale_ok": False})
+            action = product.with_user(self.user_mgr).sudo().action_request_new_sku_approval(reason="Review")
+            req = self.env["fmcg.approval.request"].browse(action["res_id"])
+            self.assertEqual(req.requested_by, self.user_mgr)
+            self.assertEqual(req.assigned_tiers_only, strict)
+            self._check_inbox(req, self.user_mgr, False)
+            self._deny_decisions(req, product, self.user_mgr)
+            self._check_inbox(req, self.user_dir, True)
+            req.with_user(self.user_dir).action_approve()
+            self.assertEqual(req.line_ids.actual_approver_id, self.user_dir)
+
+    def test_assigned_requester_manager(self):
+        self.env.ref("id_approval.cat_new_sku").assigned_tiers_only = True
+        self.env.ref("id_approval.rule_new_sku_tier1").write({"approver_type": "manager", "group_id": False})
+        staff = self.env["hr.employee"]
+        boss = staff.create({"name": "Direct manager", "user_id": self.user_spv.id})
+        staff.create({"name": "Applicant", "user_id": self.user_mgr.id, "parent_id": boss.id})
+        product = self.env["product.template"].create({"name": "Reporting line", "sale_ok": False})
+        action = product.with_user(self.user_mgr).sudo().action_request_new_sku_approval(reason="Manager")
+        req = self.env["fmcg.approval.request"].browse(action["res_id"])
+        self.assertEqual(req.line_ids.user_id, self.user_spv)
+        self._check_inbox(req, self.user_dir, False)
+        self._deny_decisions(req, product, self.user_dir)
+        self._check_inbox(req, self.user_spv, True)
+        req.with_user(self.user_spv).action_approve()
+        self.assertEqual(req.line_ids.actual_approver_id, self.user_spv)
+        self.assertTrue(product.sale_ok)
+
+    def test_missing_or_moved_target(self):
+        req, product = self._pending_sku()
+        messages = req.message_ids.ids
+        product.company_id = self.env["res.company"].create({"name": "Moved SKU"})
+        for error in ("Perusahaan dokumen", "Dokumen workflow tidak ditemukan"):
+            for method in ("action_approve", "action_reject"):
+                with self.assertRaisesRegex(UserError, error):
+                    getattr(req.with_user(self.user_mgr), method)()
+                self.env.invalidate_all()
+                self.assertEqual((req.state, req.line_ids.state), ("pending", "pending"))
+                self.assertFalse(req.line_ids.actual_approver_id)
+                self.assertEqual(req.message_ids.ids, messages)
+            if product.exists():
+                self.assertFalse(product.sale_ok)
+                product.unlink()
+
+
+@tagged("post_install", "-at_install")
+class TestApprovalHttp(HttpCase):
+    def test_callback_rollback_rpc(self):
+        from uuid import uuid4
+
+        secret = uuid4().hex
+        actor = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "RPC Manager", "login": "rpc_approval_manager", "password": secret,
+            "group_ids": [fields.Command.set([self.env.ref("id_approval.group_fmcg_approval_manager").id])],
+        })
+        self.authenticate(actor.login, secret)
+        req, product = TestApprovalEngine._pending_sku(self)
+
+        def snapshot():
+            return TestApprovalEngine._snapshot(self, req, product)
+
+        def decide(method):
+            response = self.url_open("/web/dataset/call_button", json={
+                "jsonrpc": "2.0", "method": "call", "id": 1,
+                "params": {"model": req._name, "method": method, "args": [[req.id]],
+                           "kwargs": {"expected_tier": 1}},
+            })
+            response.raise_for_status()
+            return response.json()
+
+        native = type(product)._on_approval_status_change
+        calls = []
+
+        def interrupt(target, request, status):
+            native(target, request, status)
+            target.env.cr.flush()
+            calls.append((target.fmcg_approval_state, request.line_ids.actual_approver_id.id))
+            if len(calls) <= 2:
+                raise UserError("RPC after native write")
+
+        before = snapshot()
+        with patch.object(type(product), "_on_approval_status_change", interrupt):
+            for method in ("action_approve", "action_reject"):
+                self.assertEqual(decide(method)["error"]["data"]["message"], "RPC after native write")
+                self.assertEqual(snapshot(), before)
+            self.assertNotIn("error", decide("action_approve"))
+            after = snapshot()
+            self.assertEqual(after[0], "approved")
+            self.assertTrue(product.sale_ok)
+            self.assertEqual(req.line_ids.actual_approver_id, actor)
+            self.assertIn("error", decide("action_approve"))
+            self.assertEqual(snapshot(), after)
+        self.assertEqual(calls, [(state, actor.id) for state in ("active", "rejected", "active")])

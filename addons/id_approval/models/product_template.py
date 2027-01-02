@@ -1,6 +1,8 @@
 from odoo import fields, models
 from odoo.exceptions import UserError
 
+from .approval_request import _atomic_workflow
+
 
 class ProductTemplate(models.Model):
     _inherit = "product.template"
@@ -32,6 +34,7 @@ class ProductTemplate(models.Model):
             prod.approval_request_ids = requests
             prod.approval_count = len(requests)
 
+    @_atomic_workflow
     def action_request_new_sku_approval(self, reason=""):
         """Mengajukan persetujuan SKU produk baru sebelum diperjualbelikan."""
         self.ensure_one()
@@ -39,7 +42,7 @@ class ProductTemplate(models.Model):
         if not category:
             raise UserError("Kategori persetujuan 'new_sku' tidak ditemukan.")
 
-        req = self.env["fmcg.approval.request"].create({
+        req = self.env["fmcg.approval.request"]._create_from_document(self, {
             "category_id": category.id,
             "res_model": "product.template",
             "res_id": self.id,

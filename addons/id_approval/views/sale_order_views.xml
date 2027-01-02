@@ -23,8 +23,9 @@
             <xpath expr="//sheet" position="before">
                 <field name="has_below_hpp" invisible="1"/>
                 <field name="below_hpp_approval_state" invisible="1"/>
+                <field name="below_hpp_reapproval_required" invisible="1"/>
                 <div class="alert alert-danger mb-0" role="alert"
-                     invisible="not has_below_hpp or below_hpp_approval_state == 'approved'">
+                     invisible="state not in ('draft', 'sent') or not has_below_hpp or (below_hpp_approval_state == 'approved' and not below_hpp_reapproval_required)">
                     <div class="d-flex align-items-center">
                         <i class="fa fa-exclamation-triangle fa-2x me-3"/>
                         <div>
@@ -37,7 +38,7 @@
                                     type="object"
                                     string="Ajukan Persetujuan ke Direksi (2-Line)"
                                     class="btn btn-sm btn-danger font-weight-bold mt-1"
-                                    invisible="below_hpp_approval_state in ('approved', 'pending')"/>
+                                    invisible="not below_hpp_reapproval_required and below_hpp_approval_state in ('approved', 'pending')"/>
                         </div>
                     </div>
                 </div>

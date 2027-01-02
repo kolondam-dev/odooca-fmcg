@@ -1,3 +1,23 @@
+## 2027-01-02 — Codex #226 — SESUAIKAN integrasi lokal
+
+- [F] Parent pertama r9 a0e240ae, kedua main 2fcadea4. Benturan hanya pada HANDOFF dan log. Blok kedua jalur dipertahankan dengan basis bersama satu kali.
+- [BU] Verifikasi native, review delta dan CI atas commit integrasi dilaporkan terpisah. Belum dipublikasikan.
+
+## 2027-01-02 — Codex #226 — SESUAIKAN
+
+- [F] Keputusan pemilik 1 Januari. Penawaran di bawah HPP memerlukan bukti revisi yang sah saat keputusan dan konfirmasi. Pengajuan ulang melalui alur asli, tanpa mengisi bukti lama. Tiga kasus upgrade gagal pada r8 dan lulus setelah perbaikan. Odoo 19 disposable 65 tes terpilih lulus.
+- [BU] Review independen, browser, CI lengkap dan integrasi dengan main sesudah 4ecb04d belum diuji.
+
+## 2027-01-01 — Codex #226 — TAMBAH
+
+- [F] Empat regresi cakupan aktor, inbox dan target pada r7. Odoo disposable 60 lulus, empat kontrol mutasi gagal sesuai harapan. Runtime tidak berubah.
+- [BU] Konkurensi belum menjadi tes repository. CI lengkap dan review delta tes masih diperlukan.
+
+## 2027-01-01 — Codex #226 — SESUAIKAN
+
+- [F] Pemulihan parsial dari patch pada 4ecb04d. Kode kategori disimpan saat dipilih, callback terdaftar diperiksa sebelum keputusan. Trigger dan keputusan memakai savepoint. Uji disposable 56 lulus termasuk HTTP. Dua kontrol tanpa savepoint gagal sesuai harapan. Dua transaksi menguji konflik submit dan keputusan.
+- [BU] Review independen dan CI lengkap belum dilakukan. Kandidat lama tidak tersedia.
+
 ## 2027-01-01T08:37:04+07:00 — Codex — Rekap absensi native
 
 - [F] Basis 4ecb04d, tes e8224c6 di addons/id_attendance/tests/test_attendance_report.py. TAMBAH cakupan penyebut cuti, lokasi kerja efektif dan checkout otomatis. Review independen lulus untuk cakupan tes.

@@ -1,6 +1,8 @@
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from .approval_request import _atomic_workflow
+
 
 class ResPartner(models.Model):
     _inherit = "res.partner"
@@ -48,6 +50,7 @@ class ResPartner(models.Model):
             else:
                 partner.is_cash_customer = False
 
+    @_atomic_workflow
     def action_request_credit_limit_approval(self, reason=""):
         """Mengajukan persetujuan limit kredit & ToP tempo."""
         self.ensure_one()
@@ -58,7 +61,7 @@ class ResPartner(models.Model):
         if not category:
             raise UserError("Kategori persetujuan 'partner_credit_limit' tidak ditemukan. Harap hubungi administrator.")
 
-        req = self.env["fmcg.approval.request"].create({
+        req = self.env["fmcg.approval.request"]._create_from_document(self, {
             "category_id": category.id,
             "res_model": "res.partner",
             "res_id": self.id,
