@@ -503,6 +503,8 @@ class MobileWorkday(models.Model):
             version=f"odoo-read-v1:{digest}",
             updatedAt=datetime.now(ZoneInfo("UTC")).isoformat().replace("+00:00", "Z"),
         )
+        # Transport capability, outside the catalog digest. Never enable by client request.
+        result["features"] = {"order_pricing_v2": False}
         if include_volatile and deliveries:
             result["accepted_delivery_pods"] = self._accepted_delivery_pods(assignment, day, deliveries)
         # BE-18: id_approval opsional (tanpa dependensi manifest); tier dipakai PWA hanya untuk pratinjau.

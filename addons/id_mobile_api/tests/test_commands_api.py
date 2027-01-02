@@ -56,6 +56,45 @@ class TestMobileCommandsApi(MobileFixture, TransactionCase):
         payload.update(overrides)
         return payload
 
+    def test_order_wire_format_fails_before_writes_and_preserves_legacy_replay(self):
+        model = self._command_model()
+        snapshot = self.env["id.mobile.workday"].with_user(self.mobile)._snapshot_payload()
+        self.assertIs(snapshot["features"]["order_pricing_v2"], False)
+        command = {"client_uuid": str(uuid.uuid4()), "type": "sales.order.submit",
+                   "payload": self._valid_order_payload(pricing_version=1)}
+        receipt = model.process_command(command)
+        self.assertEqual(receipt["status"], "accepted")
+        self.assertEqual(model.process_command(command), receipt)
+        tier = {"product_id": str(self.product.id),
+                "tiers": [{"qty": "2", "uom": "carton"}, {"qty": "3", "uom": "pack"}]}
+        v2 = self._valid_order_payload(pricing_version=2, lines=[tier], observed_total="66000")
+        with self.assertRaises(MobileReadConflict):
+            model.process_command(dict(command, payload=v2))
+        with self.assertRaises(AccessError):
+            self._command_model(self.env.ref("base.public_user")).process_command(command)
+
+        def identities():
+            return [self.env[name].sudo().with_context(active_test=False).search([]).ids
+                    for name in ("id.mobile.command", "sale.order", "sale.order.line")]
+
+        before = identities()
+        line = command["payload"]["lines"][0]
+        cases = [v2, self._valid_order_payload(footer_discounts=[])]
+        cases.extend(self._valid_order_payload(pricing_version=value)
+                     for value in (None, True, 1.0, "1", 2, 3, {}, []))
+        cases.extend(self._valid_order_payload(lines=[line, invalid]) for invalid in (
+            tier, dict(line, tiers=None), dict(line, discounts=[]), dict(line, qty=True),
+            {"product_id": line["product_id"], "uom": "pack"},
+            {"product_id": line["product_id"], "qty": "1"}, None,
+        ))
+        for payload in cases:
+            fresh = dict(command, client_uuid=str(uuid.uuid4()), payload=payload)
+            with self.subTest(payload=payload):
+                for _ in range(2):
+                    with self.assertRaisesRegex(UserError, "Unsupported order|Format"):
+                        model.process_command(fresh)
+                self.assertEqual(identities(), before)
+
     def test_discount_order_persists_official_so_pending_and_replays_once(self):
         model = self._command_model()
         command = {"client_uuid": str(uuid.uuid4()), "type": "sales.order.submit",
@@ -738,6 +777,42 @@ class TestMobileCommandsApi(MobileFixture, TransactionCase):
             "notes": "Visit session A completed successfully.",
             "order_uuids": [],
         }
+        # An HTTP validation failure is not an official rejected order.
+        unsupported = str(uuid.uuid4())
+        with self.assertRaisesRegex(UserError, "Unsupported order|Format"):
+            model.process_command({
+                "client_uuid": unsupported, "type": "sales.order.submit",
+                "payload": self._valid_order_payload(pricing_version=2),
+            })
+        order_id = str(uuid.uuid4())
+        context = {key: checkout_payload_a[key] for key in (
+            "visit_uuid", "work_session_id", "business_date", "outlet_id",
+        )}
+        order = {"client_uuid": order_id, "type": "sales.order.submit",
+                 "payload": self._valid_order_payload(visit_context=context)}
+        self.assertEqual(model.process_command(order)["status"], "accepted")
+        foreign = str(uuid.uuid4())
+        model.process_command(dict(order, client_uuid=foreign, payload=self._valid_order_payload(
+            visit_context=dict(context, visit_uuid=session_b_visit_uuid))))
+        for links in ([unsupported], [order_id, unsupported], [foreign], [checkin_uuid_a], None, [{}]):
+            with self.subTest(links=links), self.assertRaisesRegex(UserError, "linked order|Referensi order"):
+                model.process_command({
+                    "client_uuid": checkout_uuid_a, "type": "sales.visit.check_out",
+                    "payload": dict(checkout_payload_a, order_uuids=links),
+                })
+        self.assertFalse(model.sudo().search_count([("client_uuid", "in", [checkout_uuid_a, unsupported])]))
+        rejected = dict(order, client_uuid=str(uuid.uuid4()))
+        with patch.object(type(model), "_handle_sales_order_submit", side_effect=CommandRejected("Ditolak.")):
+            rejection = model.process_command(rejected)
+        self.assertEqual(rejection["status"], "rejected")
+        self.assertEqual(model.process_command(rejected), rejection)
+        with self.env.cr.savepoint() as checkpoint:
+            linked = model.process_command({
+                "client_uuid": checkout_uuid_a, "type": "sales.visit.check_out",
+                "payload": dict(checkout_payload_a, order_uuids=[order_id, rejected["client_uuid"]]),
+            })
+            self.assertEqual(linked["status"], "accepted")
+            checkpoint.rollback()
         rc_checkout_a = model.process_command({
             "client_uuid": checkout_uuid_a,
             "type": "sales.visit.check_out",

@@ -369,8 +369,18 @@ class MobileCommand(models.Model):
             raise AccessError(_("Outlet milik company yang berbeda."))
 
         raw_lines = payload.get("lines", [])
-        if not raw_lines:
+        # Only new commands reach this point. Historical receipts are replayed
+        # by process_command before checking today's catalog or wire format.
+        version = payload.get("pricing_version", 1)
+        if type(version) is not int or version != 1 or "footer_discounts" in payload:
+            raise UserError(_("Unsupported order pricing format. The order was not processed."))
+        if not isinstance(raw_lines, list) or not raw_lines:
             raise UserError(_("Order kosong tanpa produk."))
+
+        for line in raw_lines:
+            if (not isinstance(line, dict) or "tiers" in line or "discounts" in line
+                    or "qty" not in line or isinstance(line["qty"], bool) or "uom" not in line):
+                raise UserError(_("Unsupported order line format. Specify one quantity and unit per line."))
 
         assignment.sudo().invalidate_recordset(["product_ids"])
         assigned_product_ids = set(assignment.sudo().product_ids.ids)
@@ -423,13 +433,13 @@ class MobileCommand(models.Model):
             order_lines = []
             for product, item in items:
                 try:
-                    qty_val = float(item.get("qty", 1))
-                except (ValueError, TypeError):
+                    qty_val = float(item["qty"])
+                except (ValueError, TypeError, OverflowError):
                     raise UserError(_("Kuantitas produk %s tidak valid.") % product.name)
                 if math.isnan(qty_val) or math.isinf(qty_val) or qty_val <= 0:
                     raise UserError(_("Jumlah pesanan produk %s harus bilangan positif lebih dari 0.") % product.name)
 
-                uom_tier = str(item.get("uom", "carton")).strip().lower()
+                uom_tier = str(item["uom"]).strip().lower()
                 if uom_tier not in UOM_WHITELIST:
                     raise UserError(_("Satuan UoM '%s' tidak didukung (hanya carton, pack, pcs).") % uom_tier)
 
@@ -510,6 +520,35 @@ class MobileCommand(models.Model):
                     msg += f" Pengajuan: {', '.join(approval_refs)}."
                 return [so.id for so in created_orders], "needs_approval", msg, so_names
         return [so.id for so in created_orders], "accepted", f"Pesanan {so_names} berhasil diajukan.", so_names
+
+    def _check_checkout_orders(self, payload, checkin, user, company, day):
+        """Only official, same-visit receipts can release explicit dependencies."""
+        links = payload["order_uuids"]
+        error = _("The linked order has no official result for this visit.")
+        if not isinstance(links, list) or not all(isinstance(key, str) and key for key in links):
+            raise UserError(error)
+        # One indexed lookup for the entire checkout. Never expose another actor's receipts.
+        orders = self.sudo().search([
+            ("user_id", "=", user.id), ("company_id", "=", company.id),
+            ("command_type", "=", "sales.order.submit"), ("client_uuid", "in", links),
+            ("status", "in", ("accepted", "needs_approval", "rejected")),
+        ])
+        if len(orders) != len(set(links)):
+            raise UserError(error)
+        expected = {
+            "visit_uuid": checkin.get("visit_uuid"),
+            "work_session_id": checkin.get("work_session_id"),
+            "outlet_id": str(checkin.get("outlet_id")),
+            "business_date": day.isoformat(),
+        }
+        if not all(expected.values()) or any(str(payload.get(k)) != v for k, v in expected.items()):
+            raise UserError(error)
+        for order in orders:
+            body = extract_cmd_payload(order)
+            context = body.get("visit_context")
+            if (str(body.get("outlet_id")) != expected["outlet_id"] or not isinstance(context, dict)
+                    or any(str(context.get(k)) != v for k, v in expected.items())):
+                raise UserError(error)
 
     def _handle_visit(self, cmd_type, payload, client_uuid):
         user, company = self._actor()
@@ -687,6 +726,12 @@ class MobileCommand(models.Model):
                     raise UserError(
                         _("Check-out ditolak: seluruh sesi kunjungan untuk outlet ini pada hari ini sudah ditutup.")
                     )
+
+            # Legacy visits without linked orders keep their existing checkout path.
+            if payload.get("order_uuids", []) != []:
+                if not checkout_visit_uuid:
+                    raise UserError(_("Linked orders require a visit ID."))
+                self._check_checkout_orders(payload, matching_checkin, user, company, day)
 
             # If checkout provides closing evidence (e.g. store closed/unavailable)
             closing_evidence_uuid = payload.get("evidence", {}).get("id") or payload.get("evidence_uuid")

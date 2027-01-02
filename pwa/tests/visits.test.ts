@@ -1,8 +1,11 @@
+import { quoteV2, type OrderLineV2 } from "../src/domain/order-discount";
+import { diagnoseSync } from "../src/domain/sync-diagnostics";
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { FieldStore } from "../src/storage/store";
 import { MockProvider } from "../src/data/mock";
 import { Outbox } from "../src/domain/outbox";
 import { MorningSimulation, MORNING_KEY } from "../src/domain/morning";
+import { HttpProvider } from "../src/data/provider";
 import { ownerKey } from "../src/domain/contracts";
 import { PhotoSalesVisits as SalesVisits } from "./visit-fixtures";
 import { assessVisitFix, VISITS_KEY } from "../src/domain/visit-validation";
@@ -595,3 +598,121 @@ it("strictly rejects Sunday visit check-in regardless of navigator.webdriver", a
         "Hari Minggu adalah hari libur operasional",
     );
 });
+
+it.each([false, true])(
+    "releases linked checkout only for a matching business rejection (receipt=%s)",
+    async (business) => {
+        const c = await setup();
+        vi.stubGlobal("navigator", { onLine: false });
+        const start = await c.service.checkIn(c.outlet.id, c.fix);
+        const lines: OrderLineV2[] = [
+            {
+                product_id: c.payload.lines[0].product_id,
+                tiers: [
+                    { uom: "carton", qty: "2" },
+                    { uom: "pack", qty: "3" },
+                ],
+            },
+        ];
+        const quote = quoteV2(lines, [], c.morning.snapshot!);
+        expect(quote.errors).toEqual([]);
+        const order = await c.service.submitOrder(
+            {
+                ...c.payload,
+                pricing_version: 2,
+                observed_total: String(quote.total),
+                lines,
+            },
+            c.fix,
+        );
+        const end = await c.service.checkOut(
+            c.outlet.id,
+            c.fix,
+            "order_requested",
+            "",
+        );
+        const evidence = await store.listEvidence(c.owner);
+        expect(evidence.length).toBeGreaterThan(0);
+        const original = await store.list(c.owner);
+        const sent: string[] = [];
+        const http = new HttpProvider();
+        const receipt = {
+            client_uuid: order.command.client_uuid,
+            status: "rejected" as const,
+            message: "Ditolak",
+            reference: "SO-REJECT",
+        };
+        const wire = vi.fn(async (url: string, init: RequestInit) => {
+            if (url === "/api/v1/me/bootstrap")
+                return Response.json({
+                    ...c.identity,
+                    csrfToken: "csrf-test-token",
+                });
+            expect(url).toBe("/api/v1/sync/commands");
+            expect(init.method).toBe("POST");
+            const cmd = JSON.parse(String(init.body));
+            sent.push(cmd.client_uuid);
+            if (cmd.type === "sales.order.submit") {
+                return business
+                    ? Response.json(receipt)
+                    : Response.json(
+                          { error: "Format harga order tidak didukung" },
+                          { status: 422 },
+                      );
+            }
+            return Response.json({
+                client_uuid: cmd.client_uuid,
+                status: "accepted",
+                message: "Tercatat",
+                reference: "VISIT",
+            });
+        });
+        vi.stubGlobal("fetch", wire);
+        vi.stubGlobal("navigator", { onLine: true });
+        await http.bootstrap();
+        await new Outbox(store, c.owner, http).flush();
+        await store.close();
+        store = new FieldStore(dbName);
+        const restored = new Outbox(store, c.owner, http);
+        await restored.retry();
+        await restored.flush();
+        const posts = wire.mock.calls.filter(
+            ([url]) => url === "/api/v1/sync/commands",
+        );
+        expect(posts.map(([, init]) => init.method)).toEqual(
+            business ? ["POST", "POST", "POST"] : ["POST", "POST"],
+        );
+        expect(JSON.parse(String(posts[1][1].body))).toEqual(order.command);
+        expect(sent).toEqual([
+            start.command.client_uuid,
+            order.command.client_uuid,
+            ...(business ? [end.command.client_uuid] : []),
+        ]);
+        expect(await store.listEvidence(c.owner)).toEqual(evidence);
+        const state = await store.visitSyncState(c.owner);
+        expect(state.rows.map((r) => r.command)).toEqual(
+            original.map((r) => r.command),
+        );
+        expect(
+            state.rows.find((r) => r.key === start.key)?.receipt,
+        ).toMatchObject({
+            client_uuid: start.command.client_uuid,
+            status: "accepted",
+        });
+        expect(state.rows.find((r) => r.key === end.key)?.state).toBe(
+            business ? "accepted" : "queued",
+        );
+        const row = state.rows.find((r) => r.key === order.key)!;
+        expect(row.state).toBe("rejected");
+        expect(row.receipt).toEqual(business ? receipt : undefined);
+        const diagnostics = diagnoseSync(state, c.owner, true);
+        expect(
+            diagnostics.find((d) => d.uuid === order.command.client_uuid)?.code,
+        ).toBe(business ? "business_rejected" : "transport_rejected");
+        if (!business)
+            expect(
+                diagnostics.find((d) => d.uuid === end.command.client_uuid)
+                    ?.code,
+            ).toBe("dependency");
+    },
+);
